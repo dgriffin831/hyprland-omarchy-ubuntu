@@ -1,0 +1,30 @@
+name: verify
+
+# Runs the repo's own self-check. The compositor itself cannot be built here in
+# reasonable time (GCC 16 from source), so this covers everything that does not
+# need the binary: shell linting, JSON validity, theme completeness, duplicate
+# keybindings, cross-references, and -- the valuable part -- that every pinned
+# upstream tag, download URL and APT package name still resolves. Those are the
+# failures that otherwise surface 40 minutes into somebody's install.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, to catch an upstream retag or a package rename in noble.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    # Must be 24.04: the APT package-name check resolves against noble's archive.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
+
+      - name: Verify (offline + network)
+        run: tools/verify.sh --network

@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Super+O: "pop" a window out of the tiling layout into a floating, pinned
+# window that follows you across workspaces (great for video). Toggles back.
+set -euo pipefail
+floating=$(hyprctl activewindow -j | jq -r '.floating')
+pinned=$(hyprctl activewindow -j | jq -r '.pinned')
+
+if [[ "$floating" == "true" && "$pinned" == "true" ]]; then
+  hyprctl --batch "dispatch pin ; dispatch togglefloating" >/dev/null
+else
+  [[ "$floating" == "true" ]] || hyprctl dispatch togglefloating >/dev/null
+  hyprctl dispatch resizeactive exact 40% 40% >/dev/null
+  hyprctl dispatch centerwindow >/dev/null
+  [[ "$pinned" == "true" ]] || hyprctl dispatch pin >/dev/null
+fi

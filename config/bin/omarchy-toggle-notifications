@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Super+Ctrl+Comma: silence / unsilence notifications.
+set -euo pipefail
+if makoctl mode | grep -qx 'do-not-disturb'; then
+  makoctl mode -r do-not-disturb >/dev/null
+  notify-send "Notifications on"
+else
+  makoctl mode -a do-not-disturb >/dev/null
+fi

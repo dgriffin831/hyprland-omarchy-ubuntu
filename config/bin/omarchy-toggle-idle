@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Super+Ctrl+I: stop/start automatic locking and screen blanking.
+set -euo pipefail
+if pgrep -x hypridle >/dev/null; then
+  pkill -x hypridle
+  notify-send -u low "Idle lock disabled" "Screen will stay awake"
+else
+  hypridle >/dev/null 2>&1 &
+  notify-send -u low "Idle lock enabled" "Locks after 5 minutes"
+fi

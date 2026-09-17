@@ -1,0 +1,180 @@
+// Omarchy-style top bar.
+// Omarchy's real bar is part of its Quickshell process; this reproduces the
+// same three-section layout (menu+workspaces / clock / system controls) and
+// the same click behaviours in Waybar.
+{
+  "layer": "top",
+  "position": "top",
+  "height": 34,
+  "spacing": 0,
+  "margin-top": 0,
+  "margin-bottom": 0,
+
+  "modules-left": [
+    "custom/omarchy",
+    "hyprland/workspaces",
+    "hyprland/submap"
+  ],
+  "modules-center": [
+    "clock"
+  ],
+  "modules-right": [
+    "tray",
+    "idle_inhibitor",
+    "cpu",
+    "memory",
+    "temperature",
+    // Enabled automatically by 05-install.sh when the machine has a battery.
+    //"battery",
+    "bluetooth",
+    "network",
+    "pulseaudio",
+    "custom/power"
+  ],
+
+  // ------------------------------------------------------------------- left
+  "custom/omarchy": {
+    // U+F31B nf-linux-ubuntu. Upstream Omarchy uses the Arch glyph (U+F08C7);
+    // this box is Ubuntu, so the distro mark matches the actual OS.
+    "format": "",
+    "tooltip-format": "Omarchy menu",
+    // Everything the bar launches goes through omarchy-app, so this file never
+    // names a specific terminal or browser -- which one it is was decided by
+    // detection at install time (see scripts/lib-detect.sh).
+    "on-click": "~/.local/share/omarchy-ubuntu/bin/omarchy-menu",
+    "on-click-right": "~/.local/share/omarchy-ubuntu/bin/omarchy-app terminal"
+  },
+
+  "hyprland/workspaces": {
+    "format": "{name}",
+    "on-click": "activate",
+    "sort-by-number": true,
+    "active-only": false,
+    "all-outputs": true,
+    "persistent-workspaces": {
+      "1": [],
+      "2": [],
+      "3": [],
+      "4": [],
+      "5": []
+    }
+  },
+
+  "hyprland/submap": {
+    "format": "󰌌 {}",
+    "tooltip": false
+  },
+
+  // ----------------------------------------------------------------- center
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "format-alt": "{:%H:%M:%S}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "calendar": {
+      "mode": "month",
+      "mode-mon-col": 3,
+      "weeks-pos": "left",
+      "on-scroll": 1,
+      "format": {
+        "months": "<span color='#c0caf5'><b>{}</b></span>",
+        "days": "<span color='#a9b1d6'>{}</span>",
+        "weeks": "<span color='#7dcfff'><b>W{}</b></span>",
+        "weekdays": "<span color='#e0af68'><b>{}</b></span>",
+        "today": "<span color='#f7768e'><b><u>{}</u></b></span>"
+      }
+    },
+    "actions": {
+      "on-click-right": "mode",
+      "on-scroll-up": "shift_up",
+      "on-scroll-down": "shift_down"
+    }
+  },
+
+  // ------------------------------------------------------------------ right
+  "tray": {
+    "icon-size": 16,
+    "spacing": 8
+  },
+
+  "idle_inhibitor": {
+    "format": "{icon}",
+    "format-icons": {
+      "activated": "󰅶",
+      "deactivated": "󰛊"
+    },
+    "tooltip-format-activated": "Idle inhibited - screen will stay on",
+    "tooltip-format-deactivated": "Idle active - screen will lock"
+  },
+
+  "cpu": {
+    "interval": 5,
+    "format": "󰻠 {usage}%",
+    "on-click": "~/.local/share/omarchy-ubuntu/bin/omarchy-app activity"
+  },
+
+  "memory": {
+    "interval": 5,
+    "format": "󰍛 {percentage}%",
+    "tooltip-format": "{used:0.1f}G / {total:0.1f}G",
+    "on-click": "~/.local/share/omarchy-ubuntu/bin/omarchy-app activity"
+  },
+
+  "temperature": {
+    "interval": 5,
+    "critical-threshold": 85,
+    "format": "󰔏 {temperatureC}°C",
+    "format-critical": "󰸁 {temperatureC}°C"
+  },
+
+  // Defined unconditionally but only listed in modules-right on machines with a
+  // battery (05-install.sh uncomments it), because on a desktop the module has
+  // no device to read and would render an empty slot.
+  "battery": {
+    "interval": 30,
+    "states": { "warning": 25, "critical": 10 },
+    "format": "{icon} {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "format-plugged": "󰚥 {capacity}%",
+    "format-icons": ["󰁺", "󰁼", "󰁾", "󰂀", "󰂂", "󰁹"],
+    "tooltip-format": "{timeTo} ({power:0.1f}W)"
+  },
+
+  "bluetooth": {
+    "format": "󰂯",
+    "format-disabled": "󰂲",
+    "format-connected": "󰂱 {num_connections}",
+    "tooltip-format": "{controller_alias}\n{num_connections} connected",
+    "tooltip-format-connected": "{device_enumerate}",
+    "on-click": "blueman-manager"
+  },
+
+  "network": {
+    "format-wifi": "󰤨 {signalStrength}%",
+    "format-ethernet": "󰈀",
+    "format-linked": "󰈀",
+    "format-disconnected": "󰤭",
+    "tooltip-format-wifi": "{essid} ({signalStrength}%)\n{ipaddr}",
+    "tooltip-format-ethernet": "{ifname}\n{ipaddr}",
+    "tooltip-format-disconnected": "Disconnected",
+    "on-click": "nm-connection-editor"
+  },
+
+  "pulseaudio": {
+    "format": "{icon} {volume}%",
+    "format-muted": "󰝟",
+    "format-icons": {
+      "headphone": "󰋋",
+      "headset": "󰋎",
+      "default": ["󰕿", "󰖀", "󰕾"]
+    },
+    "scroll-step": 5,
+    "on-click": "pavucontrol",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+
+  "custom/power": {
+    "format": "󰐥",
+    "tooltip-format": "Session / power",
+    "on-click": "~/.local/share/omarchy-ubuntu/bin/omarchy-menu system"
+  }
+}

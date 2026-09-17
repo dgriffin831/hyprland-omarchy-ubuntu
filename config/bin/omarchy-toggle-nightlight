@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Super+Ctrl+N: warm the display colour temperature.
+set -euo pipefail
+if pgrep -x hyprsunset >/dev/null; then
+  pkill -x hyprsunset
+  notify-send -u low "Nightlight off"
+else
+  hyprsunset -t 4000 >/dev/null 2>&1 &
+  notify-send -u low "Nightlight on" "4000K"
+fi

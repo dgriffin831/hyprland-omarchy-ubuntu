@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Pick a colour from the screen and copy it as hex (Super+PrintScreen).
+set -euo pipefail
+color=$(hyprpicker -a -f hex) || exit 0
+[[ -n "$color" ]] || exit 0
+printf '%s' "$color" | wl-copy
+notify-send -c screenshot "Colour picked" "$color copied to clipboard"

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Super+Backspace: make the focused window translucent (and back).
+set -euo pipefail
+state="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
+mkdir -p "$state/transparent"
+
+addr=$(hyprctl activewindow -j | jq -r '.address // empty')
+[[ -n "$addr" ]] || exit 0
+marker="$state/transparent/${addr//\//_}"
+
+if [[ -f "$marker" ]]; then
+  hyprctl setprop "address:$addr" alpha 1.0 >/dev/null
+  hyprctl setprop "address:$addr" alphainactive 1.0 >/dev/null
+  rm -f "$marker"
+else
+  hyprctl setprop "address:$addr" alpha 0.88 >/dev/null
+  hyprctl setprop "address:$addr" alphainactive 0.80 >/dev/null
+  touch "$marker"
+fi

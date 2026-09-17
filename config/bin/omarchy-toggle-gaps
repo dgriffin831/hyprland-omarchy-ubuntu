@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Super+Shift+Backspace: toggle window gaps and borders for a dense view.
+set -euo pipefail
+state="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
+mkdir -p "$state"
+flag="$state/gaps-off"
+
+if [[ -f "$flag" ]]; then
+  hyprctl --batch "keyword general:gaps_in 5 ; keyword general:gaps_out 10 ; keyword general:border_size 2" >/dev/null
+  rm -f "$flag"
+else
+  hyprctl --batch "keyword general:gaps_in 0 ; keyword general:gaps_out 0 ; keyword general:border_size 0" >/dev/null
+  touch "$flag"
+fi

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Super+Ctrl+Z steps the screen zoom in; Super+Ctrl+Alt+Z resets it.
+set -euo pipefail
+action="${1:-in}"
+cur=$(hyprctl getoption cursor:zoom_factor -j | jq -r '.float // 1')
+
+case "$action" in
+  in)    new=$(awk -v c="$cur" 'BEGIN{n=c*1.5; if(n>10)n=10; print n}') ;;
+  out)   new=$(awk -v c="$cur" 'BEGIN{n=c/1.5; if(n<1)n=1; print n}') ;;
+  reset) new=1 ;;
+  *) echo "usage: omarchy-zoom [in|out|reset]" >&2; exit 2 ;;
+esac
+hyprctl keyword cursor:zoom_factor "$new" >/dev/null

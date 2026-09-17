@@ -1,0 +1,42 @@
+# Tokyo Night notifications, Omarchy-ish: top-right, square, accent border.
+
+font=JetBrains Mono 11
+background-color=#1a1b26f2
+text-color=#c0caf5
+border-color=#7aa2f7
+progress-color=over #3d59a1
+
+width=420
+height=160
+margin=12
+padding=14
+border-size=2
+border-radius=0
+icon-path=/usr/share/icons/Papirus-Dark
+max-icon-size=48
+
+anchor=top-right
+layer=overlay
+default-timeout=6000
+ignore-timeout=false
+max-visible=5
+sort=-time
+
+[urgency=low]
+border-color=#565f89
+text-color=#a9b1d6
+default-timeout=4000
+
+[urgency=normal]
+border-color=#7aa2f7
+
+[urgency=critical]
+border-color=#f7768e
+text-color=#f7768e
+default-timeout=0
+
+[mode=do-not-disturb]
+invisible=1
+
+[category=screenshot]
+default-timeout=3000

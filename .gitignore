@@ -1,0 +1,20 @@
+# Build trees and downloads live outside the repo (~/dev/hyprland-build by
+# default, overridable with $SRC), but guard against a stray in-tree build.
+_build/
+*.tar.gz
+*.tar.xz
+*.zip
+logs/
+
+# Generated at install time into ~/.config and ~/.local/share, never here.
+config/hypr/local.conf
+config/hypr/theme.conf.generated
+config/waybar/colors.css
+config/wofi/style.css
+
+# Editors / OS
+*.swp
+*~
+.DS_Store
+.idea/
+.vscode/

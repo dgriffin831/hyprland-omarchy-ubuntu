@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# hyprland-dialog - a zenity-backed stand-in for the binary shipped by
+# hyprland-qtutils.
+#
+# WHY A SHIM: hyprland-qtutils requires Qt6 >= 6.5 and Ubuntu 24.04 ships
+# 6.4.2, so it cannot be built here. Without a `hyprland-dialog` in PATH,
+# Hyprland logs "hyprland-dialog missing from PATH, cannot start ANRManager"
+# and you get no "application is not responding" prompt at all.
+#
+# CONTRACT (from Hyprland 0.56 src/helpers/AsyncDialogBox.cpp:103):
+#   hyprland-dialog --title <title> --text <text> --buttons "A;B;C"
+# The chosen button label is written to stdout. Hyprland compares the reply
+# with std::string::starts_with (ANRManager.cpp:216), so a trailing newline is
+# harmless, but the label text must match exactly.
+set -euo pipefail
+
+title="Hyprland"
+text=""
+buttons=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --title)   title="${2-}";   shift 2 ;;
+    --text)    text="${2-}";    shift 2 ;;
+    --buttons) buttons="${2-}"; shift 2 ;;
+    -h|--help)
+      echo "usage: hyprland-dialog --title <t> --text <x> --buttons \"A;B\"" ; exit 0 ;;
+    *) shift ;;
+  esac
+done
+
+# Buttons arrive semicolon-separated.
+IFS=';' read -r -a btns <<< "$buttons"
+((${#btns[@]})) || btns=("OK")
+
+if ! command -v zenity >/dev/null 2>&1; then
+  # Last resort: pick the safest option (the last one) so Hyprland gets a
+  # recognised answer instead of an empty string.
+  printf '%s\n' "${btns[-1]}"
+  exit 0
+fi
+
+if ((${#btns[@]} == 2)); then
+  # Two options map cleanly onto a question dialog.
+  # NOTE: zenity exits 1 both for the cancel button and for a closed window.
+  # Falling back to the second label is deliberate: for the ANR dialog that is
+  # "Wait", i.e. do nothing, which is the safe outcome.
+  if zenity --question \
+       --title="$title" --text="$text" \
+       --ok-label="${btns[0]}" --cancel-label="${btns[1]}" \
+       --no-wrap 2>/dev/null; then
+    printf '%s\n' "${btns[0]}"
+  else
+    printf '%s\n' "${btns[1]}"
+  fi
+else
+  sel=$(zenity --list \
+          --title="$title" --text="$text" \
+          --column="Option" --hide-header \
+          "${btns[@]}" 2>/dev/null) || sel=""
+  [[ -n "$sel" ]] && printf '%s\n' "$sel"
+fi

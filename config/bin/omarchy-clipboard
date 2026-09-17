@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Omarchy's unified clipboard: Super+C / Super+X / Super+V copy, cut and paste
+# EVERYWHERE. Terminals normally need Ctrl+Shift+C/V while everything else uses
+# Ctrl+C/V, so we look at the focused window's class and forward the right
+# shortcut. Cut is intentionally a no-op in terminals (nothing to cut).
+set -euo pipefail
+
+action="${1:?usage: omarchy-clipboard copy|cut|paste}"
+
+# Terminal emulators that use the Ctrl+Shift variants.
+TERMINAL_CLASSES='^(com\.mitchellh\.ghostty|ghostty|Alacritty|alacritty|org\.wezfurlong\.wezterm|wezterm|foot|footclient|kitty|gnome-terminal-server|Activity|xterm|st)$'
+
+class=$(hyprctl activewindow -j 2>/dev/null | jq -r '.class // empty')
+
+is_terminal=false
+if [[ -n "$class" ]] && printf '%s' "$class" | grep -qE "$TERMINAL_CLASSES"; then
+  is_terminal=true
+fi
+
+send() { hyprctl dispatch sendshortcut "$1,$2,activewindow" >/dev/null; }
+
+case "$action" in
+copy)
+  if $is_terminal; then send "CTRL SHIFT" C; else send "CTRL" C; fi
+  ;;
+paste)
+  if $is_terminal; then send "CTRL SHIFT" V; else send "CTRL" V; fi
+  ;;
+cut)
+  # Terminals have no "cut"; forwarding Ctrl+X there would send SIGQUIT-ish
+  # control codes to the shell, so we deliberately do nothing.
+  if ! $is_terminal; then send "CTRL" X; fi
+  ;;
+*)
+  echo "omarchy-clipboard: unknown action '$action' (copy|cut|paste)" >&2
+  exit 2
+  ;;
+esac

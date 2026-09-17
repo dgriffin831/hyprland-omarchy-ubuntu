@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Super+K: searchable keybinding cheatsheet, read from the live config.
+set -euo pipefail
+
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+BINDINGS="$CONF/bindings.conf"
+# $app variables live in apps.conf (generated per machine); a couple of paths
+# still come from hyprland.conf, so read both.
+VARFILES=("$CONF/apps.conf" "$CONF/hyprland.conf")
+
+# Resolve the $app variables so the sheet shows "ghostty" rather than "$terminal".
+resolve() {
+  local sedargs=() f
+  for f in "${VARFILES[@]}"; do
+    [[ -r "$f" ]] || continue
+    while IFS= read -r line; do
+      [[ "$line" =~ ^\$([A-Za-z_]+)[[:space:]]*=[[:space:]]*(.*)$ ]] || continue
+      local name="${BASH_REMATCH[1]}" val="${BASH_REMATCH[2]}"
+      val="${val%"${val##*[![:space:]]}"}"        # rtrim
+      [[ "$name" == "omarchy" || "$name" == "mainMod" ]] && continue
+      sedargs+=(-e "s|\\\$$name\\b|$val|g")
+    done < "$f"
+  done
+  if ((${#sedargs[@]})); then sed "${sedargs[@]}"; else cat; fi
+}
+
+# bind = $mainMod SHIFT, Return, exec, chromium
+#   $1 = "bind = $mainMod SHIFT"   $2 = " Return"   $3.. = action
+awk -F',' '
+  /^[[:space:]]*bind[elmn]*[[:space:]]*=/ {
+    mods = $1
+    sub(/^[[:space:]]*bind[elmn]*[[:space:]]*=[[:space:]]*/, "", mods)
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", mods)
+    gsub(/\$mainMod/, "SUPER", mods)
+
+    key = $2
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", key)
+    if (key == "") next
+
+    action = ""
+    for (i = 3; i <= NF; i++) action = action (i > 3 ? "," : " ") $i
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", action)
+    sub(/^exec,?[[:space:]]*/, "", action)
+    gsub(/\$omarchy\//, "", action)
+    if (action == "") action = "-"
+
+    combo = (mods == "" ? key : mods " + " key)
+    printf "%-38s  %s\n", combo, action
+  }
+' "$BINDINGS" \
+  | resolve \
+  | sed 's#\$omarchy/##g; s#'"$HOME"'/\.local/share/omarchy-ubuntu/bin/##g' \
+  | wofi --dmenu --prompt "Keybindings" --width 940 --height 640 --cache-file /dev/null >/dev/null || true

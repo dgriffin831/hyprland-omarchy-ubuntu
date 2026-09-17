@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Emoji picker (Super+Ctrl+E). Copies the selected emoji to the clipboard.
+set -euo pipefail
+data=/usr/share/unicode/emoji/emoji-test.txt
+[[ -r $data ]] || { notify-send "Emoji picker" "unicode-data not installed"; exit 1; }
+
+sel=$(awk -F'# ' '/; fully-qualified/ { split($2, a, " "); emoji=a[1];
+        desc=$2; sub(/^[^ ]+ +E[0-9.]+ +/, "", desc); print emoji "  " desc }' "$data" \
+      | wofi --dmenu --prompt "Emoji" --width 560 --height 440 --cache-file /dev/null) || exit 0
+[[ -n "$sel" ]] || exit 0
+printf '%s' "${sel%% *}" | wl-copy
+notify-send -c screenshot "Emoji copied" "${sel}"

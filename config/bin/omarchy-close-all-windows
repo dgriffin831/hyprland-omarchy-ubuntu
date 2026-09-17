@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Ctrl+Alt+Delete: close every window on every workspace, with a confirmation.
+set -euo pipefail
+count=$(hyprctl clients -j | jq 'length')
+[[ "$count" -gt 0 ]] || exit 0
+
+answer=$(printf 'No\nYes\n' | wofi --dmenu --prompt "Close all $count windows?" \
+  --width 320 --height 160 --cache-file /dev/null) || exit 0
+[[ "$answer" == "Yes" ]] || exit 0
+
+hyprctl -j clients | jq -r '.[].address' | while read -r addr; do
+  hyprctl dispatch closewindow "address:$addr" >/dev/null
+done

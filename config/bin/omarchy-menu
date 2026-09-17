@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# The Omarchy menu (Super+Space). A wofi-driven stand-in for Omarchy's
+# Quickshell menu, with the same routes: root, system, capture, style.
+#
+# Apps are launched through omarchy-app rather than by name, so this file works
+# whatever terminal/browser the machine actually has.
+set -euo pipefail
+
+BIN="$(dirname "$(readlink -f "$0")")"
+pick() { wofi --dmenu --prompt "$1" --width 460 --height 400 --cache-file /dev/null; }
+
+route="${1:-root}"
+
+case "$route" in
+root)
+  choice=$(printf '%s\n' \
+    "󰀻  Apps" \
+    "󰆍  Terminal" \
+    "󰖟  Browser" \
+    "󰋩  Capture" \
+    "󰸉  Style" \
+    "󰐥  System" \
+    "󰌌  Keybindings" \
+    "󰃰  Calculator" \
+    "󰊫  Emoji" \
+    "󰅍  Clipboard" | pick "Omarchy")
+  case "$choice" in
+    *Apps*)        exec "$BIN/omarchy-launcher" ;;
+    *Terminal*)    exec "$BIN/omarchy-app" terminal ;;
+    *Browser*)     exec "$BIN/omarchy-app" browser ;;
+    *Capture*)     exec "$0" capture ;;
+    *Style*)       exec "$0" style ;;
+    *System*)      exec "$0" system ;;
+    *Keybindings*) exec "$BIN/omarchy-keybindings" ;;
+    *Calculator*)  exec "$BIN/omarchy-app" calculator ;;
+    *Emoji*)       exec "$BIN/omarchy-emoji" ;;
+    *Clipboard*)   exec "$BIN/omarchy-clipboard-history" ;;
+  esac
+  ;;
+
+system)
+  choice=$(printf '%s\n' \
+    "󰌾  Lock" \
+    "󰍃  Log out" \
+    "󰤄  Suspend" \
+    "󰜉  Restart" \
+    "󰐥  Shut down" | pick "System")
+  case "$choice" in
+    *Lock*)      exec loginctl lock-session ;;
+    *"Log out"*) exec hyprctl dispatch exit ;;
+    *Suspend*)   exec systemctl suspend ;;
+    *Restart*)   exec systemctl reboot ;;
+    *"Shut down"*) exec systemctl poweroff ;;
+  esac
+  ;;
+
+capture)
+  choice=$(printf '%s\n' \
+    "󰆞  Screenshot region" \
+    "󰖯  Screenshot window" \
+    "󰍹  Screenshot screen" \
+    "󰑊  Record screen" \
+    "󰈋  Colour picker" | pick "Capture")
+  case "$choice" in
+    *region*) exec "$BIN/omarchy-screenshot" region ;;
+    *window*) exec "$BIN/omarchy-screenshot" window ;;
+    *screen*) exec "$BIN/omarchy-screenshot" output ;;
+    *Record*) exec "$BIN/omarchy-screenrecord" ;;
+    *Colour*) exec "$BIN/omarchy-colorpicker" ;;
+  esac
+  ;;
+
+style)
+  choice=$(printf '%s\n' \
+    "󰏘  Theme" \
+    "󰂵  Toggle transparency" \
+    "󰍜  Toggle top bar" \
+    "󰃟  Toggle gaps" \
+    "󰖔  Toggle nightlight" \
+    "󰅶  Toggle idle lock" | pick "Style")
+  case "$choice" in
+    *Theme*)         exec "$BIN/omarchy-theme-menu" ;;
+    *transparency*)  exec "$BIN/omarchy-toggle-transparency" ;;
+    *"top bar"*)     exec "$BIN/omarchy-toggle-waybar" ;;
+    *gaps*)          exec "$BIN/omarchy-toggle-gaps" ;;
+    *nightlight*)    exec "$BIN/omarchy-toggle-nightlight" ;;
+    *idle*)          exec "$BIN/omarchy-toggle-idle" ;;
+  esac
+  ;;
+
+*)
+  echo "omarchy-menu: unknown route '$route' (root|system|capture|style)" >&2
+  exit 2
+  ;;
+esac

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# omarchy-app <role> [args...] - launch the machine's app for a role.
+#
+# WHY: waybar's config and the omarchy menu need to open "the terminal" or "the
+# browser", but which one that is was decided at install time by detection (see
+# scripts/lib-detect.sh). Hardcoding `ghostty` there is what made the original
+# configs non-portable. Everything that is not a Hyprland keybind goes through
+# here instead.
+#
+# Resolution order:
+#   1. APP_<ROLE> from ~/.local/share/omarchy-ubuntu/apps.env (written by the
+#      installer -- the authoritative answer, and what apps.conf agrees with)
+#   2. live detection, so a newly installed browser works without a reinstall
+#   3. a notification explaining what to install
+#
+# Roles: terminal browser browser_private filemanager editor activity
+#        messenger music passwords calculator
+set -euo pipefail
+
+SHARE="$(dirname "$(readlink -f "$0")")/.."
+
+role="${1:-}"
+if [[ -z "$role" ]]; then
+  echo "usage: omarchy-app <role> [args...]" >&2
+  echo "roles: terminal browser browser_private filemanager editor activity messenger music passwords calculator" >&2
+  exit 2
+fi
+shift
+
+cmd=""
+
+# 1. installer-written answer
+if [[ -r "$SHARE/apps.env" ]]; then
+  # shellcheck source=/dev/null
+  source "$SHARE/apps.env"
+  var="APP_${role^^}"
+  cmd="${!var:-}"
+fi
+
+# 2. live detection
+if [[ -z "$cmd" && -r "$SHARE/lib-detect.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$SHARE/lib-detect.sh"
+  term="$(detect_terminal)"
+  case "$role" in
+    terminal)        cmd="$term" ;;
+    browser)         cmd="$(detect_browser || true)" ;;
+    browser_private) cmd="$(browser_private "$(detect_browser || echo -)")" ;;
+    filemanager)     cmd="$(detect_filemanager || true)" ;;
+    messenger)       cmd="$(detect_messenger || true)" ;;
+    music)           cmd="$(detect_music || true)" ;;
+    passwords)       cmd="$(detect_passwords || true)" ;;
+    calculator)      cmd="$(detect_calculator || true)" ;;
+    editor)
+      if have nvim;  then cmd="$(term_cmd "$term" - nvim)"
+      elif have vim; then cmd="$(term_cmd "$term" - vim)"
+      elif have gnome-text-editor; then cmd="gnome-text-editor"; fi ;;
+    activity)
+      if have btop;   then cmd="$(term_cmd "$term" Activity btop)"
+      elif have htop; then cmd="$(term_cmd "$term" Activity htop)"; fi ;;
+  esac
+fi
+
+# 3. give up loudly
+if [[ -z "$cmd" ]]; then
+  msg="Nothing installed for '$role'. Install one, or set \$$role in ~/.config/hypr/apps.conf"
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -u critical "No $role app" "$msg"
+  fi
+  echo "omarchy-app: $msg" >&2
+  exit 1
+fi
+
+# setsid detaches the app from this helper, so it survives waybar restarts and
+# does not become a child of the bar or the menu.
+exec setsid bash -c "$cmd \"\$@\"" -- "$@"

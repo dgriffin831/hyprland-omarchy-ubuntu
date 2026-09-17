@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Super+Shift+Space: show/hide the top bar. Waybar toggles visibility on SIGUSR1.
+set -euo pipefail
+pkill -SIGUSR1 -x waybar || { waybar & }

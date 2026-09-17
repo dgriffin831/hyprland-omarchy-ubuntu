@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Super+Ctrl+Shift+Space: pick a theme.
+set -euo pipefail
+BIN="$(dirname "$(readlink -f "$0")")"
+THEMES="$BIN/../themes"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
+current=$(cat "$STATE/theme" 2>/dev/null || echo "")
+
+list() {
+  for f in "$THEMES"/*.env; do
+    name=$(basename "$f" .env)
+    display=$(sed -n 's/^NAME="\(.*\)"$/\1/p' "$f")
+    if [[ "$name" == "$current" ]]; then
+      printf '󰄬  %s\t%s\n' "$display" "$name"
+    else
+      printf '   %s\t%s\n' "$display" "$name"
+    fi
+  done
+}
+
+sel=$(list | cut -f1 | wofi --dmenu --prompt "Theme" --width 380 --height 320 --cache-file /dev/null) || exit 0
+[[ -n "$sel" ]] || exit 0
+theme=$(list | grep -F "$sel" | cut -f2 | head -1)
+[[ -n "$theme" ]] || exit 0
+exec "$BIN/omarchy-theme-set" "$theme"

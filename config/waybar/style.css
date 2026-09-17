@@ -1,0 +1,184 @@
+/* Tokyo Night bar styling, Omarchy-ish: translucent, square, accent underline
+   on the active workspace.
+
+   Colours live in colors.css, which omarchy-theme-set regenerates when you
+   switch themes (Super+Ctrl+Shift+Space). Don't hardcode colours here. */
+
+@import url("colors.css");
+
+* {
+  font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", "Symbols Nerd Font", monospace;
+  font-size: 13px;
+  font-weight: 500;
+  border: none;
+  border-radius: 0;
+  min-height: 0;
+}
+
+window#waybar {
+  background-color: @bg;
+  color: @fg;
+  border-bottom: 1px solid @border;
+}
+
+window#waybar.hidden {
+  opacity: 0.0;
+}
+
+/* ------------------------------------------------------------------- left */
+#custom-omarchy {
+  color: @accent;
+  font-size: 17px;
+  padding: 0 14px 0 12px;
+}
+
+#custom-omarchy:hover {
+  color: @accent2;
+  background-color: alpha(@accent, 0.12);
+}
+
+#workspaces {
+  margin: 0 4px;
+}
+
+#workspaces button {
+  padding: 0 10px;
+  color: @dim;
+  background: transparent;
+  border-bottom: 2px solid transparent;
+}
+
+#workspaces button:hover {
+  color: @fg;
+  background-color: alpha(@accent, 0.12);
+  border-bottom: 2px solid alpha(@accent, 0.5);
+}
+
+#workspaces button.active {
+  color: @accent;
+  border-bottom: 2px solid @accent;
+}
+
+#workspaces button.urgent {
+  color: @err;
+  border-bottom: 2px solid @err;
+}
+
+#submap {
+  color: @warn;
+  padding: 0 10px;
+}
+
+/* ----------------------------------------------------------------- center */
+#clock {
+  color: @fg;
+  font-weight: 600;
+  padding: 0 14px;
+}
+
+#clock:hover {
+  background-color: alpha(@accent, 0.12);
+}
+
+/* ------------------------------------------------------------------ right */
+#tray,
+#idle_inhibitor,
+#cpu,
+#memory,
+#temperature,
+#battery,
+#bluetooth,
+#network,
+#pulseaudio,
+#custom-power {
+  padding: 0 10px;
+  color: @fgDim;
+}
+
+#tray > .passive {
+  -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+  -gtk-icon-effect: highlight;
+}
+
+#idle_inhibitor.activated {
+  color: @warn;
+}
+
+#cpu {
+  color: @info;
+}
+
+#memory {
+  color: @accent2;
+}
+
+#temperature {
+  color: @ok;
+}
+
+#temperature.critical {
+  color: @err;
+}
+
+/* Only rendered on machines with a battery -- see the module note in
+   config.jsonc; 05-install.sh adds it to modules-right when one exists. */
+#battery {
+  color: @ok;
+}
+
+#battery.charging,
+#battery.plugged {
+  color: @info;
+}
+
+#battery.warning:not(.charging) {
+  color: @warn;
+}
+
+#battery.critical:not(.charging) {
+  color: @err;
+}
+
+#bluetooth.connected {
+  color: @accent;
+}
+
+#bluetooth.disabled,
+#bluetooth.off {
+  color: @dim;
+}
+
+#network.disconnected {
+  color: @err;
+}
+
+#pulseaudio.muted {
+  color: @dim;
+}
+
+#custom-power {
+  color: @err;
+  padding-right: 14px;
+}
+
+#cpu:hover,
+#memory:hover,
+#temperature:hover,
+#battery:hover,
+#bluetooth:hover,
+#network:hover,
+#pulseaudio:hover,
+#custom-power:hover,
+#idle_inhibitor:hover {
+  background-color: alpha(@accent, 0.12);
+  color: @fg;
+}
+
+tooltip {
+  background-color: @bgAlt;
+  border: 1px solid @border;
+  color: @fg;
+}

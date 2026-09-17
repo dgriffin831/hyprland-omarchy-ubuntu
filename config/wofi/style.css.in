@@ -1,0 +1,91 @@
+/* Launcher / menu styling TEMPLATE.
+ *
+ * omarchy-theme-set concatenates the generated @define-color block with this
+ * file to produce ~/.config/wofi/style.css.
+ *
+ * IMPORTANT: there is deliberately NO `@import url("colors.css")` here.
+ * wofi resolves @import relative to the PROCESS WORKING DIRECTORY, not to the
+ * stylesheet, so the import fails for any cwd that isn't ~/.config/wofi. When
+ * it fails, @define-color never loads, @bg is undefined, GTK drops the
+ * background-color declaration, and the menu renders FULLY TRANSPARENT.
+ * (waybar resolves @import relative to the stylesheet, so it can use one.)
+ */
+
+window {
+  margin: 0px;
+  background-color: @bg;
+  border: 2px solid @accent;
+  border-radius: 0px;
+  font-family: "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+  font-size: 14px;
+}
+
+#outer-box {
+  margin: 0px;
+  padding: 14px;
+  border: none;
+  background-color: @bg;
+}
+
+#input {
+  margin: 0px 0px 12px 0px;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 2px solid @border;
+  color: @fg;
+  background-color: @bgAlt;
+  border-radius: 0px;
+}
+
+#input image {
+  color: @accent;
+}
+
+#input:focus {
+  border-bottom: 2px solid @accent;
+}
+
+#scroll {
+  margin: 0px;
+  border: none;
+}
+
+#inner-box {
+  margin: 0px;
+  border: none;
+  background-color: @bg;
+}
+
+#text {
+  margin: 0px 0px 0px 10px;
+  color: @fgDim;
+}
+
+#img {
+  margin-right: 4px;
+}
+
+#entry {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 0px;
+  background-color: transparent;
+}
+
+#entry:selected {
+  background-color: alpha(@accent, 0.18);
+  border-left: 3px solid @accent;
+}
+
+#entry:selected #text {
+  color: @fg;
+  font-weight: 600;
+}
+
+#unselected {
+  color: @fgDim;
+}
+
+#selected {
+  color: @fg;
+}

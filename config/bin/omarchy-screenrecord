@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Screen recording toggle (Alt+PrintScreen). Hit once to start, again to stop.
+set -euo pipefail
+dir="$HOME/Videos"
+mkdir -p "$dir"
+
+if pgrep -x wf-recorder >/dev/null; then
+  pkill -INT -x wf-recorder
+  notify-send -c screenshot "Recording stopped" "Saved to ~/Videos"
+  exit 0
+fi
+
+choice=$(printf '%s\n' "Region (no audio)" "Region (with audio)" "Screen (no audio)" "Screen (with audio)" \
+  | wofi --dmenu --prompt "Record" --width 380 --height 240 --cache-file /dev/null) || exit 0
+
+file="$dir/$(date +%Y-%m-%d_%H-%M-%S).mp4"
+args=(-f "$file")
+case "$choice" in
+  Region*) geom=$(slurp) || exit 0; args+=(-g "$geom") ;;
+esac
+case "$choice" in
+  *"with audio"*) args+=(--audio) ;;
+esac
+
+notify-send -c screenshot "Recording started" "Press Alt+PrintScreen again to stop"
+wf-recorder "${args[@]}" >/dev/null 2>&1 &
