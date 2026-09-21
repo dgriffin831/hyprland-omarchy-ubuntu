@@ -215,8 +215,12 @@ EOF
 # Only touched if ghostty is actually installed: on a machine using alacritty or
 # kitty there is nothing to theme and creating ~/.config/ghostty would be litter.
 if command -v ghostty >/dev/null 2>&1; then
-  if ! ghostty +list-themes --plain 2>/dev/null |
-       sed 's/ ([^()]*)$//' | grep -qxF "$GHOSTTY_THEME"; then
+  # Materialise the list before matching. Piping straight into `grep -q` makes
+  # grep exit on the first match and close the pipe, ghostty dies of SIGPIPE,
+  # and `set -o pipefail` then reports the whole pipeline as failed - so the
+  # "not found" warning fired for every theme name that WAS valid.
+  ghostty_themes=$(ghostty +list-themes --plain 2>/dev/null | sed 's/ ([^()]*)$//') || true
+  if ! grep -qxF "$GHOSTTY_THEME" <<<"$ghostty_themes"; then
     echo "omarchy-theme-set: warning: ghostty theme '$GHOSTTY_THEME' not found;" \
          "terminal colours will stay at the default" >&2
   fi
