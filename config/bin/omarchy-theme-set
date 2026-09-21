@@ -253,7 +253,35 @@ res=$(
 )
 
 wall="$CONF/omarchy-ubuntu/wallpaper.png"
-if command -v magick >/dev/null 2>&1; then
+
+# A palette may supply its own image with WALLPAPER=<path> instead of using the
+# generated gradient. The tilde is expanded here because the palette is sourced
+# as data, so ~ in the value never went through shell expansion.
+# Unconditional substitution: guarding it with `[[ -n ... ]] &&` would return 1
+# on an unset WALLPAPER and `set -e` would abort the whole theme switch.
+wp="${WALLPAPER:-}"
+wp="${wp/#\~/$HOME}"
+
+if [[ -n "$wp" && ! -r "$wp" ]]; then
+  echo "omarchy-theme-set: warning: WALLPAPER '$wp' is not readable;" \
+       "falling back to the generated gradient" >&2
+  wp=""
+fi
+
+if [[ -n "$wp" ]]; then
+  # Scaled to COVER the screen (fill, then centre-crop), not fitted. Fitting
+  # would letterbox, and the bars expose any difference between the image's own
+  # background and the theme's BG as a visible rectangle - very obvious on a
+  # dark theme where the two blacks are close but not equal.
+  if command -v magick >/dev/null 2>&1; then
+    magick "$wp" -resize "$res^" -gravity center -extent "$res" "$wall"
+  elif command -v convert >/dev/null 2>&1; then
+    convert "$wp" -resize "$res^" -gravity center -extent "$res" "$wall"
+  else
+    # No ImageMagick: hand hyprpaper the original and let it scale.
+    cp -f "$wp" "$wall"
+  fi
+elif command -v magick >/dev/null 2>&1; then
   magick -size "$res" "gradient:#$BG_ALT-#$SURFACE" \
     -fill "#$ACCENT" -colorize 8 "$wall"
 elif command -v convert >/dev/null 2>&1; then

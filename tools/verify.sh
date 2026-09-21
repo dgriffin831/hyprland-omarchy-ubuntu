@@ -97,8 +97,13 @@ for t in config/themes/*.env; do
   else bad "$(basename "$t") missing: ${miss[*]}"; fi
   # Colours are bare hex (no leading #): they get interpolated into both
   # rgb(xxxxxx) for hyprlang and #xxxxxx for GTK CSS.
+  #
+  # WALLPAPER is exempt: it is an optional path to a per-theme image, not a
+  # colour. Its target is deliberately NOT checked for existence - it may live
+  # outside the repo, and omarchy-theme-set already warns once and falls back to
+  # the generated gradient on a machine that does not have it.
   while IFS='=' read -r k v; do
-    case "$k" in NAME|GHOSTTY_THEME|''|\#*) continue ;; esac
+    case "$k" in NAME|GHOSTTY_THEME|WALLPAPER|''|\#*) continue ;; esac
     [[ "$v" =~ ^[0-9a-fA-F]{6}$ ]] || bad "$(basename "$t"): $k='$v' is not 6 bare hex digits"
   done < "$t"
 done
