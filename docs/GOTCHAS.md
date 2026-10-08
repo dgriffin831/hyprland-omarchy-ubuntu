@@ -198,6 +198,28 @@ level 0 at the monitor's size. `tools/verify.sh` rejects the old syntax.
 
 ---
 
+## gawk 5.2.1 double-frees on a missing array element passed to a function
+
+**Symptom:** `omarchy-theme-colors anduril` aborts with `double free or
+corruption` in CI, yet works on the workstation.
+
+The workstation's `awk` is mawk; GitHub's ubuntu-24.04 image has gawk 5.2.1 as
+`awk`. In gawk 5.2.1 a bare read of a missing element (`C["b"]`) creates an
+untyped element; pass it into a function and later assign that key through
+another call, and gawk frees it twice. Two lines reproduce it:
+
+```bash
+gawk 'function al(k,f){ d(k, C[f]) } function d(k,v){ if (C[k]=="") C[k]=v }
+      BEGIN { al("a","b"); al("b","a") }'
+```
+
+`omarchy-theme-colors` therefore reads only through
+`get(k) { return (k in C) ? C[k] : "" }`, which never creates an element. Test
+awk changes under both: `apt-get download gawk` and `dpkg -x` it into a temp dir
+to get noble's gawk without installing it.
+
+---
+
 ## Ghostty themes were named, not rendered
 
 Palettes used to carry `GHOSTTY_THEME="<built-in name>"`, the nearest of

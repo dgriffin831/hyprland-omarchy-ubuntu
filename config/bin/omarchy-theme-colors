@@ -50,7 +50,13 @@ raw() {
 
 # Omarchy's resolve_theme_colors, step for step. dflt() only fills an empty key,
 # like its `[[ ${X} ]] || X=...`.
+#
+# Every read goes through get(), which never touches a missing element: gawk
+# 5.2.1 (noble's) double-frees when an element created by a bare C[k] read is
+# passed into a function and later assigned through another call. mawk is fine
+# either way; CI runs gawk.
 raw | awk '
+  function get(k) { return (k in C) ? C[k] : "" }
   function hexval(c) { return index("0123456789abcdef", tolower(c)) - 1 }
   function h2i(h, i) { return hexval(substr(h, i, 1)) * 16 + hexval(substr(h, i + 1, 1)) }
   function mix(a, b, amt,   x, y) {
@@ -60,52 +66,52 @@ raw | awk '
       int(h2i(x, 3) * (1 - amt) + h2i(y, 3) * amt + 0.5),
       int(h2i(x, 5) * (1 - amt) + h2i(y, 5) * amt + 0.5))
   }
-  function dflt(k, v) { if (C[k] == "") C[k] = v }
-  function alias(k, from) { dflt(k, C[from]) }
+  function first(a, b) { return a != "" ? a : b }
+  function dflt(k, v) { if (get(k) == "" && v != "") C[k] = v }
+  function alias(k, from) { dflt(k, get(from)) }
   { C[$1] = $2 }
   END {
     n = split("background:bg dark_background:dark_bg darker_background:darker_bg lighter_background:lighter_bg foreground:fg dark_foreground:dark_fg light_foreground:light_fg bright_foreground:bright_fg", short, " ")
     for (i = 1; i <= n; i++) { split(short[i], p, ":"); alias(p[1], p[2]) }
 
-    dflt("background", C["color0"]); dflt("foreground", C["color7"])
-    if (C["background"] != "") C["color0"] = C["background"]
-    if (C["foreground"] != "") C["color7"] = C["foreground"]
+    alias("background", "color0"); alias("foreground", "color7")
+    if (get("background") != "") C["color0"] = get("background")
+    if (get("foreground") != "") C["color7"] = get("foreground")
 
     m = split("red:color1 green:color2 yellow:color3 blue:color4 magenta:color5 cyan:color6 bright_red:color9 bright_green:color10 bright_yellow:color11 bright_blue:color12 bright_magenta:color13 bright_cyan:color14", legacy, " ")
     for (i = 1; i <= m; i++) { split(legacy[i], p, ":"); alias(p[1], p[2]) }
     alias("magenta", "purple"); alias("bright_magenta", "bright_purple")
 
-    dflt("light_foreground", C["color7"] != "" ? C["color7"] : C["foreground"])
-    dflt("bright_foreground", C["color15"] != "" ? C["color15"] : C["foreground"])
-    C["cursor"] = C["bright_foreground"]
-    dflt("lighter_background", C["color0"] != "" ? C["color0"] : C["background"])
-    dflt("dark_foreground", C["color8"] != "" ? C["color8"] : C["foreground"])
-    dflt("muted", C["color8"] != "" ? C["color8"] : C["dark_foreground"])
-    dflt("selection", C["selection_background"] != "" ? C["selection_background"] : \
-                      (C["color8"] != "" ? C["color8"] : (C["color0"] != "" ? C["color0"] : C["background"])))
-    dflt("selection_background", C["selection"])
-    dflt("selection_foreground", C["bright_foreground"])
-    dflt("orange", C["yellow"])
-    if (C["brown"] == "" && C["orange"] != "") C["brown"] = mix(C["orange"], "#000000", 0.5)
+    dflt("light_foreground", first(get("color7"), get("foreground")))
+    dflt("bright_foreground", first(get("color15"), get("foreground")))
+    if (get("bright_foreground") != "") C["cursor"] = get("bright_foreground")
+    dflt("lighter_background", first(get("color0"), get("background")))
+    dflt("dark_foreground", first(get("color8"), get("foreground")))
+    dflt("muted", first(get("color8"), get("dark_foreground")))
+    dflt("selection", first(get("selection_background"), first(get("color8"), first(get("color0"), get("background")))))
+    alias("selection_background", "selection")
+    alias("selection_foreground", "bright_foreground")
+    alias("orange", "yellow")
+    if (get("brown") == "" && get("orange") != "") C["brown"] = mix(get("orange"), "#000000", 0.5)
 
-    if (C["dark_background"] == "" && C["background"] != "") C["dark_background"] = mix(C["background"], "#000000", 0.25)
-    if (C["darker_background"] == "" && C["background"] != "") C["darker_background"] = mix(C["background"], "#000000", 0.5)
+    if (get("dark_background") == "" && get("background") != "") C["dark_background"] = mix(get("background"), "#000000", 0.25)
+    if (get("darker_background") == "" && get("background") != "") C["darker_background"] = mix(get("background"), "#000000", 0.5)
     k = split("red yellow green cyan blue magenta", base, " ")
     for (i = 1; i <= k; i++) {
       b = base[i]
-      if (C["bright_" b] == "" && C[b] != "") C["bright_" b] = mix(C[b], "#ffffff", 0.2)
+      if (get("bright_" b) == "" && get(b) != "") C["bright_" b] = mix(get(b), "#ffffff", 0.2)
     }
     alias("purple", "magenta"); alias("bright_purple", "bright_magenta")
 
     a = split("color0:background color1:red color2:green color3:yellow color4:blue color5:magenta color6:cyan color7:foreground color8:muted color9:bright_red color10:bright_green color11:bright_yellow color12:bright_blue color13:bright_magenta color14:bright_cyan color15:bright_foreground", ansi, " ")
     for (i = 1; i <= a; i++) { split(ansi[i], p, ":"); alias(p[1], p[2]) }
-    for (i = 1; i <= n; i++) { split(short[i], p, ":"); if (C[p[1]] != "") C[p[2]] = C[p[1]] }
+    for (i = 1; i <= n; i++) { split(short[i], p, ":"); if (get(p[1]) != "") C[p[2]] = get(p[1]) }
 
-    dflt("mode", C["theme_type"])
+    alias("mode", "theme_type")
     # Omarchy also honours a light.mode file; every colors.toml here sets mode.
-    if (C["mode"] == "") {
-      if (C["background"] ~ /^#/) {
-        bg = substr(C["background"], 2)
+    if (get("mode") == "") {
+      if (get("background") ~ /^#/) {
+        bg = substr(get("background"), 2)
         C["mode"] = (h2i(bg, 1) + h2i(bg, 3) + h2i(bg, 5) > 382) ? "light" : "dark"
       } else C["mode"] = "dark"
     }
