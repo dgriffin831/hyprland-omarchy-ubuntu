@@ -1,0 +1,10 @@
+# Upstream Omarchy commit the themes' wallpapers and preview images come from.
+# omarchy-theme-bg-fetch downloads them at install time (~60 MB, too big to
+# vendor). dgriffin831/dotfiles pins the same commit, so the Mac and this
+# desktop show the same wallpapers. The palettes here were translated from
+# themes/*/colors.toml at 8f324c9, which is unchanged at this commit.
+#
+# Sourced as data by omarchy-theme-bg-fetch; tools/verify.sh --network checks
+# that the commit resolves and still has every theme.
+OMARCHY_REPO=https://github.com/omacom/omarchy.git
+OMARCHY_REF=81145eb1fd41532fcae4310b26f860608e2eaf82

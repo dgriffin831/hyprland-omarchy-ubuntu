@@ -1,25 +1,37 @@
 #!/usr/bin/env bash
-# Super+Ctrl+Shift+Space: pick a theme.
+# Super+Ctrl+Shift+Space, or Style > Theme: pick a theme, each shown with
+# Omarchy's preview image (or its first background) like Omarchy's picker.
 set -euo pipefail
 BIN="$(dirname "$(readlink -f "$0")")"
-THEMES="$BIN/../themes"
+SHARE="$(cd "$BIN/.." && pwd)"
+THEMES="$SHARE/themes"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
 current=$(cat "$STATE/theme" 2>/dev/null || echo "")
 
-list() {
-  for f in "$THEMES"/*.env; do
-    name=$(basename "$f" .env)
-    display=$(sed -n 's/^NAME="\(.*\)"$/\1/p' "$f")
-    if [[ "$name" == "$current" ]]; then
-      printf '󰄬  %s\t%s\n' "$display" "$name"
-    else
-      printf '   %s\t%s\n' "$display" "$name"
-    fi
-  done
+preview() {
+  local name="$1" p
+  p="$SHARE/omarchy/$name/preview.png"
+  [[ -r "$p" ]] || p=$("$BIN/omarchy-theme-bg-list" "$name" 2>/dev/null | head -1)
+  [[ -n "$p" ]] && "$BIN/omarchy-thumbnail" "$p"
 }
 
-sel=$(list | cut -f1 | wofi --dmenu --prompt "Theme" --width 380 --height 320 --cache-file /dev/null) || exit 0
-[[ -n "$sel" ]] || exit 0
-theme=$(list | grep -F "$sel" | cut -f2 | head -1)
-[[ -n "$theme" ]] || exit 0
-exec "$BIN/omarchy-theme-set" "$theme"
+# wofi prints the chosen line verbatim (image escape included), so each line
+# maps straight back to its theme.
+declare -A theme_for
+lines=()
+for f in "$THEMES"/*.env; do
+  name=$(basename "$f" .env)
+  display=$(sed -n 's/^NAME="\(.*\)"$/\1/p' "$f")
+  mark="   "
+  [[ "$name" == "$current" ]] && mark="󰄬  "
+  img=$(preview "$name" || true)
+  line="${img:+img:$img:}text:$mark${display:-$name}"
+  theme_for["$line"]="$name"
+  lines+=("$line")
+done
+
+sel=$(printf '%s\n' "${lines[@]}" |
+  wofi --dmenu --allow-images --parse-search --define image_size=200 --prompt "Theme" \
+       --width 560 --height 640 --cache-file /dev/null) || exit 0
+[[ -n "$sel" && -n "${theme_for[$sel]:-}" ]] || exit 0
+exec "$BIN/omarchy-theme-set" "${theme_for[$sel]}"

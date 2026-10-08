@@ -157,7 +157,7 @@ machine's facts (NVIDIA dGPU driving the only display, a 3440x1440 ultrawide on
 | monitor layout | install time → `~/.config/hypr/monitors.conf` (then yours) |
 | battery present → waybar module, suspend-on-idle | install time |
 | touchpad present → 3-finger workspace gesture | install time |
-| wallpaper resolution | every theme switch, from `/sys/class/drm/*/modes` |
+| wallpaper resolution | every wallpaper change, from `/sys/class/drm/*/modes` |
 
 GPU selection is deliberately at *runtime*, not install time: swapping a card,
 plugging in an eGPU, or installing the NVIDIA driver afterwards then needs no

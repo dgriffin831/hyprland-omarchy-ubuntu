@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Super+Ctrl+Space, or Style > Background: pick one of the current theme's
+# backgrounds, with thumbnails. Omarchy's background switcher.
+set -euo pipefail
+
+BIN="$(dirname "$(readlink -f "$0")")"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
+theme=$(cat "$STATE/theme" 2>/dev/null || true)
+
+mapfile -t list < <("$BIN/omarchy-theme-bg-list")
+if ((${#list[@]} == 0)); then
+  notify-send -u low "Background" \
+    "No backgrounds for ${theme:-this theme}. Run omarchy-theme-bg-fetch, or add images to ~/.config/omarchy-ubuntu/backgrounds/${theme:-<theme>}/" \
+    2>/dev/null || true
+  exit 0
+fi
+
+now=$(readlink "$STATE/background" 2>/dev/null || true)
+
+# "3-sunset-lake.webp" -> "Sunset Lake", as Omarchy labels them.
+label() {
+  local s
+  s=$(basename "$1")
+  s="${s%.*}"
+  s=$(sed -E 's/^[0-9]+-//; s/[-_]+/ /g; s/\b(.)/\u\1/g' <<<"$s")
+  printf '%s' "$s"
+}
+
+# wofi prints the chosen line verbatim (image escape included), so each line
+# maps straight back to its file.
+declare -A file_for
+lines=()
+for f in "${list[@]}"; do
+  mark="   "
+  [[ "$f" == "$now" ]] && mark="󰄬  "
+  line="img:$("$BIN/omarchy-thumbnail" "$f"):text:$mark$(label "$f")"
+  file_for["$line"]="$f"
+  lines+=("$line")
+done
+
+sel=$(printf '%s\n' "${lines[@]}" |
+  wofi --dmenu --allow-images --parse-search --define image_size=200 --prompt "Background" \
+       --width 560 --height 640 --cache-file /dev/null) || exit 0
+[[ -n "$sel" && -n "${file_for[$sel]:-}" ]] || exit 0
+exec "$BIN/omarchy-theme-bg-set" "${file_for[$sel]}"

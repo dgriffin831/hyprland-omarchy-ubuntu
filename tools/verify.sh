@@ -86,7 +86,7 @@ else bad "no CSS for: ${missing[*]}"; fi
 # Every palette must define every key omarchy-theme-set interpolates, or a theme
 # switch silently emits "rgb()" and Hyprland rejects the generated file.
 head_ "theme palettes"
-REQUIRED_KEYS=(NAME GHOSTTY_THEME BG BG_ALT SURFACE BORDER FG FG_DIM DIM
+REQUIRED_KEYS=(NAME BG BG_ALT SURFACE BORDER FG FG_DIM DIM
                ACCENT ACCENT2 OK WARN ERR INFO)
 for t in config/themes/*.env; do
   miss=()
@@ -103,10 +103,164 @@ for t in config/themes/*.env; do
   # outside the repo, and omarchy-theme-set already warns once and falls back to
   # the generated gradient on a machine that does not have it.
   while IFS='=' read -r k v; do
-    case "$k" in NAME|GHOSTTY_THEME|WALLPAPER|''|\#*) continue ;; esac
+    case "$k" in NAME|WALLPAPER|''|\#*) continue ;; esac
     [[ "$v" =~ ^[0-9a-fA-F]{6}$ ]] || bad "$(basename "$t"): $k='$v' is not 6 bare hex digits"
   done < "$t"
 done
+
+# The pin omarchy-theme-bg-fetch downloads wallpapers from; --network below
+# checks that it resolves.
+if grep -qE '^OMARCHY_REPO=https://' config/themes/omarchy.ref &&
+   grep -qE '^OMARCHY_REF=[0-9a-f]{40}$' config/themes/omarchy.ref; then
+  ok "omarchy.ref pins a repo and a full commit"
+else
+  bad "config/themes/omarchy.ref needs OMARCHY_REPO=https://... and a 40-hex OMARCHY_REF"
+fi
+
+# ---------------------------------------------------------- theme backgrounds
+# Run the real theme and background commands against a throwaway install with
+# small generated wallpapers, the way 05-install.sh lays it out. Nothing touches
+# the running session: HYPRLAND_INSTANCE_SIGNATURE is unset and every XDG dir
+# points into the sandbox.
+head_ "theme backgrounds"
+if command -v convert >/dev/null || command -v magick >/dev/null; then
+  im=convert idf=identify
+  if command -v magick >/dev/null; then im=magick idf="magick identify"; fi
+  sb=$(mktemp -d)
+  share="$sb/share/omarchy-ubuntu"
+  mkdir -p "$share/templates" "$sb/stub"
+  cp -r config/bin "$share/bin"; cp -r config/themes "$share/themes"
+  cp config/wofi/style.css.in "$share/templates/wofi-style.css.in"
+  for t in nord tokyo-night; do
+    mkdir -p "$share/omarchy/$t/backgrounds"
+    for f in 1-first.webp 2-second.jpg 0-zeroth.png; do
+      "$im" -size 64x36 xc:'#336699' "$share/omarchy/$t/backgrounds/$f"
+    done
+    "$im" -size 64x36 xc:'#993366' "$share/omarchy/$t/preview.png"
+  done
+  # A stub wofi: records its input and picks line $WOFI_PICK.
+  cat > "$sb/stub/wofi" <<EOF
+#!/usr/bin/env bash
+cat > "$sb/wofi.in"
+sed -n "\${WOFI_PICK:-1}p" "$sb/wofi.in"
+EOF
+  chmod +x "$sb/stub/wofi"
+  run() {
+    env -u HYPRLAND_INSTANCE_SIGNATURE PATH="$sb/stub:$PATH" HOME="$sb/home" \
+      XDG_CONFIG_HOME="$sb/config" XDG_STATE_HOME="$sb/state" XDG_CACHE_HOME="$sb/cache" \
+      OMARCHY_WALLPAPER_SIZE=320x180 "$@"
+  }
+  bgnow() { basename "$(readlink "$sb/state/omarchy-ubuntu/background" 2>/dev/null)"; }
+  B="$share/bin"
+  wall="$sb/config/omarchy-ubuntu/wallpaper.png"
+
+  run "$B/omarchy-theme-set" nord >/dev/null 2>&1
+  [[ "$(bgnow)" == 0-zeroth.png ]] && ok "theme-set picks the theme's first background" \
+    || bad "theme-set chose '$(bgnow)', expected 0-zeroth.png"
+  # shellcheck disable=SC2086  # $idf is one or two words, deliberately split
+  [[ "$($idf -format '%wx%h' "$wall" 2>/dev/null)" == 320x180 ]] \
+    && ok "wallpaper.png is cover-scaled to the screen size" || bad "wallpaper.png has the wrong size"
+  run "$B/omarchy-theme-bg-next" >/dev/null 2>&1
+  [[ "$(bgnow)" == 1-first.webp ]] && ok "bg-next advances" || bad "bg-next went to '$(bgnow)'"
+  run "$B/omarchy-theme-set" nord >/dev/null 2>&1
+  [[ "$(bgnow)" == 1-first.webp ]] && ok "re-applying a theme keeps the picked background" \
+    || bad "re-applying nord reset the background to '$(bgnow)'"
+  run "$B/omarchy-theme-bg-next" >/dev/null 2>&1; run "$B/omarchy-theme-bg-next" >/dev/null 2>&1
+  [[ "$(bgnow)" == 0-zeroth.png ]] && ok "bg-next wraps around" || bad "bg-next did not wrap: '$(bgnow)'"
+  mkdir -p "$sb/config/omarchy-ubuntu/backgrounds/nord"
+  "$im" -size 64x36 xc:red "$sb/config/omarchy-ubuntu/backgrounds/nord/mine.png"
+  [[ "$(run "$B/omarchy-theme-bg-list" nord | head -1 | xargs basename)" == mine.png ]] \
+    && ok "your backgrounds come before Omarchy's" || bad "user backgrounds are not listed first"
+  run "$B/omarchy-theme-set" gruvbox >/dev/null 2>&1
+  [[ ! -e "$sb/state/omarchy-ubuntu/background" && -s "$wall" ]] \
+    && ok "a theme with no images gets a generated wallpaper" || bad "no-image theme did not fall back to a gradient"
+  run "$B/omarchy-theme-bg-next" >/dev/null 2>&1 && bad "bg-next succeeded with no backgrounds" \
+    || ok "bg-next fails cleanly with no backgrounds"
+
+  out=$(run env WOFI_PICK=3 "$B/omarchy-theme-menu" 2>&1)
+  picked=$(sed -n 3p "$sb/wofi.in" | sed 's/.*text:...//')
+  [[ "$(cat "$sb/state/omarchy-ubuntu/theme")" != gruvbox && -n "$picked" ]] \
+    && ok "theme menu applies the chosen line ($picked)" || bad "theme menu did not apply its pick: $out"
+  n_img=$(grep -c '^img:' "$sb/wofi.in"); n_all=$(wc -l < "$sb/wofi.in")
+  (( n_all == $(ls config/themes/*.env | wc -l) )) && ok "theme menu lists every palette ($n_all)" \
+    || bad "theme menu lists $n_all of $(ls config/themes/*.env | wc -l) palettes"
+  grep -q '^img:[^:]*/thumbs/[0-9a-f]*\.png:text:' "$sb/wofi.in" \
+    && ok "theme menu shows cached thumbnails ($n_img with a preview)" || bad "theme menu lines have no thumbnails"
+  run "$B/omarchy-theme-set" tokyo-night >/dev/null 2>&1
+  run env WOFI_PICK=2 "$B/omarchy-theme-bg-menu" >/dev/null 2>&1
+  [[ "$(bgnow)" == 1-first.webp ]] && ok "background menu applies the chosen image" \
+    || bad "background menu set '$(bgnow)', expected 1-first.webp"
+  grep -q 'text:.*Zeroth$' "$sb/wofi.in" && ok "background labels drop the number and extension" \
+    || bad "background labels are not prettified"
+  rm -rf "$sb"
+else
+  nope "ImageMagick not installed; background pipeline not exercised"
+fi
+
+# ----------------------------------------------------------- terminal themes
+# Ghostty's theme is rendered from omarchy-theme-colors on every switch, so every
+# palette must resolve to all 16 ANSI colours plus the five UI ones. Omarchy's
+# colors.toml files are copies (tools/import-omarchy-colors.sh): each must belong
+# to a palette here.
+head_ "terminal themes"
+GHOSTTY_KEYS=(background foreground bright_foreground selection_background selection_foreground
+              color0 color1 color2 color3 color4 color5 color6 color7
+              color8 color9 color10 color11 color12 color13 color14 color15)
+n_ok=0
+for t in config/themes/*.env; do
+  name=$(basename "$t" .env)
+  resolved=$(config/bin/omarchy-theme-colors "$name" 2>&1) || { bad "$name: omarchy-theme-colors failed: $resolved"; continue; }
+  miss=()
+  for k in "${GHOSTTY_KEYS[@]}"; do
+    grep -qE "^$k #[0-9a-f]{6}$" <<<"$resolved" || miss+=("$k")
+  done
+  if ((${#miss[@]} == 0)); then n_ok=$((n_ok + 1)); else bad "$name resolves no colour for: ${miss[*]}"; fi
+done
+(( n_ok == $(ls config/themes/*.env | wc -l) )) && ok "all $n_ok palettes resolve every Ghostty colour"
+for c in config/themes/colors/*.toml; do
+  [[ -r "config/themes/$(basename "$c" .toml).env" ]] || bad "$(basename "$c") has no palette"
+done
+ok "$(ls config/themes/colors/*.toml | wc -l) Omarchy colors.toml copies, each with a palette"
+
+if command -v ghostty >/dev/null; then
+  sb=$(mktemp -d)
+  share="$sb/share/omarchy-ubuntu"
+  mkdir -p "$share/templates"
+  cp -r config/bin "$share/bin"; cp -r config/themes "$share/themes"
+  cp config/wofi/style.css.in "$share/templates/wofi-style.css.in"
+  n_valid=0
+  for t in config/themes/*.env; do
+    name=$(basename "$t" .env)
+    env -u HYPRLAND_INSTANCE_SIGNATURE HOME="$sb/home" XDG_CONFIG_HOME="$sb/config" \
+      XDG_STATE_HOME="$sb/state" XDG_CACHE_HOME="$sb/cache" OMARCHY_WALLPAPER_SIZE=64x36 \
+      "$share/bin/omarchy-theme-set" "$name" >/dev/null 2>&1
+    # Validating the main config too proves `theme = omarchy-ubuntu` resolves:
+    # an unknown theme name fails +validate-config.
+    if out=$(ghostty +validate-config --config-file="$sb/config/ghostty/themes/omarchy-ubuntu" 2>&1) &&
+       out2=$(XDG_CONFIG_HOME="$sb/config" ghostty +validate-config 2>&1) &&
+       [[ -z "$out$out2" ]]; then
+      n_valid=$((n_valid + 1))
+    else
+      bad "$name: ghostty rejects the rendered theme: $out $out2"
+    fi
+  done
+  (( n_valid == $(ls config/themes/*.env | wc -l) )) && ok "ghostty +validate-config accepts all $n_valid rendered themes"
+  rm -rf "$sb"
+else
+  nope "ghostty not installed; rendered themes not validated"
+fi
+
+# hyprpaper 0.8 ignores pre-0.8 lines WITHOUT an error and shows nothing, so the
+# parse is no guard; check the syntax itself (docs/GOTCHAS.md).
+head_ "hyprpaper config"
+if grep -qE '^[[:space:]]*(preload[[:space:]]*=|wallpaper[[:space:]]*=)' config/hypr/hyprpaper.conf; then
+  bad "hyprpaper.conf uses pre-0.8 preload=/wallpaper= lines, which 0.8 silently ignores"
+elif grep -qE '^[[:space:]]*wallpaper[[:space:]]*\{' config/hypr/hyprpaper.conf &&
+     grep -qE '^[[:space:]]*path[[:space:]]*=[[:space:]]*~/\.config/omarchy-ubuntu/wallpaper\.png' config/hypr/hyprpaper.conf; then
+  ok "hyprpaper.conf uses a 0.8 wallpaper { } block on the rendered wallpaper.png"
+else
+  bad "hyprpaper.conf has no wallpaper { path = ~/.config/omarchy-ubuntu/wallpaper.png } block"
+fi
 
 # ------------------------------------------------------------------- keybinds
 # A duplicate mods+key silently shadows the earlier bind.
@@ -199,6 +353,53 @@ if $NETWORK; then
     fi
   done < <(grep -hoE '^\s*fetch\s+\S+\s+(https\S+)\s+(\S+)' scripts/*.sh \
            | awk '{print $3, $4}' | sort -u)
+
+  head_ "omarchy pin (wallpapers, colours)"
+  # shellcheck source=/dev/null
+  source config/themes/omarchy.ref
+  pin=$(mktemp -d)
+  # A named remote, so `git show` can lazily fetch the few blobs read below.
+  if git -C "$pin" init -q && git -C "$pin" remote add origin "$OMARCHY_REPO" &&
+     git -C "$pin" fetch -q --depth 1 --filter=blob:none origin "$OMARCHY_REF" 2>/dev/null; then
+    ok "${OMARCHY_REF:0:7} resolves in $OMARCHY_REPO"
+    upstream=$(git -C "$pin" ls-tree -d --name-only FETCH_HEAD themes/ | sed 's#themes/##')
+    local_only=()
+    for t in config/themes/*.env; do
+      name=$(basename "$t" .env)
+      if grep -qx "$name" <<<"$upstream"; then
+        git -C "$pin" ls-tree --name-only FETCH_HEAD "themes/$name/" | grep -q '/backgrounds$' \
+          || bad "$name has no backgrounds/ upstream at ${OMARCHY_REF:0:7}"
+      else
+        local_only+=("$name")
+      fi
+    done
+    ok "$(wc -l <<<"$upstream") upstream themes; local-only palettes: ${local_only[*]:-none}"
+    while read -r name; do
+      [[ -r "config/themes/$name.env" ]] || bad "upstream theme '$name' has no palette here"
+    done <<<"$upstream"
+
+    # The colors.toml copies must be byte-identical to the pin, and our resolver
+    # must agree with Omarchy's own (bin/omarchy-theme-color) on every colour.
+    git -C "$pin" show FETCH_HEAD:bin/omarchy-theme-color > "$pin/omarchy-theme-color" 2>/dev/null
+    drift=() differ=()
+    for c in config/themes/colors/*.toml; do
+      name=$(basename "$c" .toml)
+      cmp -s "$c" <(git -C "$pin" show "FETCH_HEAD:themes/$name/colors.toml" 2>/dev/null) || drift+=("$name")
+      if ! diff -q <(bash "$pin/omarchy-theme-color" --file "$c" --all 2>/dev/null |
+                       awk -F'\t' '$2 ~ /^#[0-9a-fA-F]{6}$/ || $1 == "mode" || $1 == "theme_type" { print $1, tolower($2) }' |
+                       LC_ALL=C sort) \
+                   <(config/bin/omarchy-theme-colors "$name") >/dev/null; then
+        differ+=("$name")
+      fi
+    done
+    if ((${#drift[@]} == 0)); then ok "colors.toml copies match ${OMARCHY_REF:0:7}"
+    else bad "colors.toml differs from ${OMARCHY_REF:0:7} for: ${drift[*]} (run tools/import-omarchy-colors.sh)"; fi
+    if ((${#differ[@]} == 0)); then ok "omarchy-theme-colors matches Omarchy's resolver for all $(ls config/themes/colors/*.toml | wc -l) themes"
+    else bad "omarchy-theme-colors disagrees with Omarchy's resolver for: ${differ[*]}"; fi
+  else
+    bad "cannot fetch ${OMARCHY_REF:0:7} from $OMARCHY_REPO"
+  fi
+  rm -rf "$pin"
 
   head_ "download URLs"
   for url in \

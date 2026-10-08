@@ -120,6 +120,10 @@ decoration:rounding = 8
 windowrule = float true, match:class ^(org\.gnome\.Nautilus)$
 windowrule = workspace 3, match:class ^(Slack)$
 
+# slower key repeat than the shipped 40/s after 250 ms
+input:repeat_rate = 30
+input:repeat_delay = 400
+
 # a per-device input override
 device {
     name = logitech-mx-master-3
@@ -131,21 +135,61 @@ device {
 
 ## Themes
 
-Seven palettes ship in `config/themes/`. Switch live:
+All 22 of Omarchy's themes ship in `config/themes/`, plus `anduril` (local).
+Switch live from **Style > Theme** in the menu (`Super`+`Space`), the picker
+(`Super`+`Ctrl`+`Shift`+`Space`, with Omarchy's preview images), or:
 
 ```bash
-omarchy-theme-set nord            # or Super+Ctrl+Shift+Space for the picker
+omarchy-theme-set nord
 ```
 
 One switch regenerates Hyprland's `theme.conf`, Waybar's `colors.css`, wofi's
 `style.css` (inlined — see [GOTCHAS.md](GOTCHAS.md)), mako's config, hyprlock's
-config, ghostty's theme line and the wallpaper, then reloads everything.
+config, a Ghostty theme and the wallpaper, then reloads everything, open
+Ghostty windows included.
+
+### Ghostty
+
+Ghostty gets a real theme, `~/.config/ghostty/themes/omarchy-ubuntu`, rendered
+on every switch from the theme's Omarchy `colors.toml` (copied into
+`config/themes/colors/`) with Omarchy's own template and colour cascade: the 16
+ANSI colours, cursor and selection are exactly the ones Omarchy gives that theme.
+`omarchy-theme-colors <theme>` prints the resolved set. `~/.config/ghostty/config`
+only gets `theme = omarchy-ubuntu`, and anything else you set there, a colour
+included, overrides the theme. Open windows recolour at once (SIGUSR2).
+
+The installer also seeds `background-opacity = 0.9` there (a translucent
+background that Hyprland blurs; text stays opaque) unless the file already sets
+one. After that the value is yours: change it, or set `1.0` for solid.
+
+### Wallpapers
+
+Each Omarchy theme comes with its Omarchy wallpapers (4-9 each). The installer
+fetches them with `omarchy-theme-bg-fetch`: 62 MB, from the commit pinned in
+`config/themes/omarchy.ref` (the same one `dgriffin831/dotfiles` uses for the
+Mac), into `~/.local/share/omarchy-ubuntu/omarchy/`. A re-install skips the
+download when the pin is unchanged.
+
+| | |
+| --- | --- |
+| **Style > Background**, or `Super`+`Ctrl`+`Space` | pick one of the current theme's backgrounds, with thumbnails |
+| `omarchy-theme-bg-next` | the next one, wrapping |
+| `omarchy-theme-bg-list [theme]` | what a theme can show, in order |
+| `omarchy-theme-bg-set <image>` | any image, this session's theme or not |
+
+A theme's backgrounds, in order: its palette's `WALLPAPER=` (below), **your
+own** in `~/.config/omarchy-ubuntu/backgrounds/<theme>/`, then Omarchy's.
+Switching theme shows the theme's first background; re-applying the theme you
+are on keeps the one you picked. A theme with none, such as `anduril` without
+its image, gets a gradient generated from its palette. Every image is scaled to
+cover the screen and centre-cropped into `~/.config/omarchy-ubuntu/wallpaper.png`,
+which hyprpaper shows and hyprlock blurs. The uninstaller keeps your
+`backgrounds/` directory.
 
 **Adding a theme is one file.** Copy any `.env` and change the values:
 
 ```ini
 NAME="Solarized Dark"
-GHOSTTY_THEME="Solarized Dark"      # exact, case-sensitive ghostty theme name
 BG=002b36        BG_ALT=073642      SURFACE=094352     BORDER=0f4d5c
 FG=eee8d5        FG_DIM=93a1a1      DIM=586e75
 ACCENT=268bd2    ACCENT2=6c71c4
@@ -156,11 +200,19 @@ All 14 colours are **bare 6-digit hex, no `#`** — they get interpolated into b
 `rgb(xxxxxx)` for hyprlang and `#xxxxxx` for GTK CSS. `tools/verify.sh` checks
 that every palette defines every key in the right format.
 
+A theme without an Omarchy `colors.toml` still gets a Ghostty theme: its `.env`
+colours are mapped onto Omarchy's names (`ERR` red, `OK` green, `WARN` yellow,
+`ACCENT` blue, `ACCENT2` magenta, `INFO` cyan, `DIM` bright black) and the bright
+variants are derived the way Omarchy derives them.
+
+An optional `WALLPAPER=~/Pictures/solarized.png` makes that image the theme's
+first background. A missing file only warns.
+
 ---
 
 ## Keybindings
 
-All 137 binds live in `config/hypr/bindings.conf`, grouped by purpose. The
+All 138 binds live in `config/hypr/bindings.conf`, grouped by purpose. The
 searchable in-session cheatsheet (`Super`+`K`) reads that file directly and
 resolves the `$app` variables, so it is never out of date.
 
@@ -176,6 +228,10 @@ Two shipped choices you may want to change:
 
 `tools/verify.sh` fails on an accidental duplicate `mods+key`, which otherwise
 silently shadows the earlier bind.
+
+The macOS desktop in `dgriffin831/dotfiles` (AeroSpace) mirrors this keymap with
+`Super` as `Option` and `Alt` as `Command`, the same physical keys on a Mac
+keyboard. Change a bind here and in its `config/aerospace/aerospace.toml` together.
 
 ---
 

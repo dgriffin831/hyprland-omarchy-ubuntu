@@ -295,6 +295,19 @@ EOF
 fi
 rm -rf "$KEEP_DIR"
 
+# ghostty's config is YOURS: omarchy-theme-set only rewrites its `theme =` line.
+# Seed a translucent background (90% opaque; Hyprland blurs what shows through)
+# only when the file sets no background-opacity of its own, so a re-install
+# never overrides a value you chose.
+if have ghostty; then
+  mkdir -p "$CONF/ghostty"
+  touch "$CONF/ghostty/config"
+  if ! grep -qE '^[[:space:]]*background-opacity[[:space:]]*=' "$CONF/ghostty/config"; then
+    printf 'background-opacity = 0.9\n' >> "$CONF/ghostty/config"
+    echo "  ghostty: background-opacity = 0.9"
+  fi
+fi
+
 # ------------------------------------------------------------- laptop tweaks
 # The reference machine is a desktop workstation. These are what a laptop
 # additionally needs, applied only when the hardware is actually present.
@@ -436,9 +449,20 @@ else
   echo "  pick Hyprland from the gear/session list at the login screen"
 fi
 
+# --------------------------------------------------------------- wallpapers
+# Omarchy's per-theme wallpapers and preview images, at the commit pinned in
+# config/themes/omarchy.ref. ~60 MB, skipped when that commit is already here.
+# Not fatal: without them every theme falls back to its generated gradient.
+log "fetching Omarchy theme wallpapers"
+"$SHARE/bin/omarchy-theme-bg-fetch" ||
+  warn "could not fetch Omarchy wallpapers; themes use generated gradients until omarchy-theme-bg-fetch succeeds"
+
 # ------------------------------------------------------------------- theme
-log "applying default theme (tokyo-night)"
-"$SHARE/bin/omarchy-theme-set" tokyo-night
+# A re-install keeps the theme you picked; a first install gets tokyo-night.
+theme=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu/theme" 2>/dev/null || true)
+[[ -n "$theme" && -r "$SHARE/themes/$theme.env" ]] || theme=tokyo-night
+log "applying theme ($theme)"
+"$SHARE/bin/omarchy-theme-set" "$theme"
 
 # ------------------------------------------------------------------ verify
 # Hyprland can validate a config without a seat, which is the only part of the

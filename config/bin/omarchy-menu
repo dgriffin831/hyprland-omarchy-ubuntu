@@ -73,6 +73,7 @@ capture)
 style)
   choice=$(printf '%s\n' \
     "󰏘  Theme" \
+    "  Background" \
     "󰂵  Toggle transparency" \
     "󰍜  Toggle top bar" \
     "󰃟  Toggle gaps" \
@@ -80,6 +81,7 @@ style)
     "󰅶  Toggle idle lock" | pick "Style")
   case "$choice" in
     *Theme*)         exec "$BIN/omarchy-theme-menu" ;;
+    *Background*)    exec "$BIN/omarchy-theme-bg-menu" ;;
     *transparency*)  exec "$BIN/omarchy-toggle-transparency" ;;
     *"top bar"*)     exec "$BIN/omarchy-toggle-waybar" ;;
     *gaps*)          exec "$BIN/omarchy-toggle-gaps" ;;

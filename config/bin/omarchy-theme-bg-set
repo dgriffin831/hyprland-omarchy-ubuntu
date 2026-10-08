@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# omarchy-theme-bg-set [--no-reload] <image>
+# omarchy-theme-bg-set [--no-reload] --generated <theme>
+#
+# Render ~/.config/omarchy-ubuntu/wallpaper.png, the one file hyprpaper.conf
+# preloads and hyprlock blurs, from an image or (--generated) from a palette's
+# colours, then restart hyprpaper. --no-reload skips the restart, for
+# omarchy-theme-set, which reloads everything at the end anyway.
+#
+# The image is remembered as ~/.local/state/omarchy-ubuntu/background (a
+# symlink), so re-applying the theme keeps it and omarchy-theme-bg-next knows
+# where it is in the list. A generated wallpaper removes the link.
+set -euo pipefail
+
+SHARE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
+
+usage() {
+  echo "usage: omarchy-theme-bg-set [--no-reload] <image>" >&2
+  echo "       omarchy-theme-bg-set [--no-reload] --generated <theme>" >&2
+  exit 2
+}
+
+reload=true generated=""
+while (( $# )); do
+  case "$1" in
+    --no-reload) reload=false; shift ;;
+    --generated) [[ -n "${2:-}" ]] || usage; generated="$2"; shift 2 ;;
+    -*) usage ;;
+    *) break ;;
+  esac
+done
+if [[ -n "$generated" ]]; then
+  (( $# == 0 )) || usage
+  palette="$SHARE/themes/$generated.env"
+  [[ -r "$palette" ]] || { echo "omarchy-theme-bg-set: no such theme '$generated'" >&2; exit 1; }
+else
+  (( $# == 1 )) || usage
+  [[ -r "$1" && -f "$1" ]] || { echo "omarchy-theme-bg-set: cannot read '$1'" >&2; exit 1; }
+  src=$(readlink -f "$1")
+fi
+
+# Rendered at the largest connected mode so it is never upscaled. hyprpaper
+# scales to fit regardless, so the exact number only affects sharpness.
+# OMARCHY_WALLPAPER_SIZE=WxH overrides it (tests, or a mode the kernel hides).
+res="${OMARCHY_WALLPAPER_SIZE:-}"
+if [[ ! "$res" =~ ^[0-9]+x[0-9]+$ ]]; then
+  res=$(
+    best=0 out=1920x1080
+    for m in /sys/class/drm/card[0-9]*-*/modes; do
+      [[ -r "$m" ]] || continue
+      while read -r line; do
+        [[ "$line" =~ ^([0-9]+)x([0-9]+)$ ]] || continue
+        w=${BASH_REMATCH[1]}; h=${BASH_REMATCH[2]}
+        if (( w * h > best )); then best=$((w * h)); out="${w}x${h}"; fi
+        break                        # first plain mode per connector is preferred
+      done < "$m"
+    done
+    printf '%s' "$out"
+  )
+fi
+
+if command -v magick >/dev/null 2>&1; then im=(magick)
+elif command -v convert >/dev/null 2>&1; then im=(convert)
+else im=()
+fi
+
+mkdir -p "$CONF/omarchy-ubuntu" "$STATE"
+wall="$CONF/omarchy-ubuntu/wallpaper.png"
+# Rendered beside the target and renamed over it, so a hyprpaper or hyprlock
+# starting mid-render never reads half a PNG.
+tmp="$wall.$$.tmp"
+trap 'rm -f "$tmp"' EXIT
+
+if [[ -z "$generated" ]]; then
+  if ((${#im[@]})); then
+    # Scaled to COVER the screen (fill, then centre-crop), not fitted. Fitting
+    # would letterbox, and the bars expose any difference between the image's
+    # own background and the theme's BG as a visible rectangle - very obvious
+    # on a dark theme where the two blacks are close but not equal.
+    "${im[@]}" "${src}[0]" -auto-orient -resize "$res^" -gravity center \
+      -extent "$res" "png:$tmp"
+  else
+    # No ImageMagick (01-deps.sh installs it): hand hyprpaper the original.
+    case "${src,,}" in
+      *.png) ;;
+      *) echo "omarchy-theme-bg-set: warning: no ImageMagick to convert $(basename "$src");" \
+              "hyprpaper may not load it" >&2 ;;
+    esac
+    cp -f "$src" "$tmp"
+  fi
+  mv -f "$tmp" "$wall"
+  ln -sfn "$src" "$STATE/background"
+else
+  # shellcheck source=/dev/null
+  source "$palette"
+  if ((${#im[@]})); then
+    "${im[@]}" -size "$res" "gradient:#$BG_ALT-#$SURFACE" \
+      -fill "#$ACCENT" -colorize 8 "png:$tmp"
+  else
+    # A 1x1 PNG of the background colour, which hyprpaper scales to fill.
+    python3 - "$tmp" "$BG" <<'PY'
+import struct, sys, zlib
+path, hexcolor = sys.argv[1], sys.argv[2]
+r, g, b = (int(hexcolor[i:i+2], 16) for i in (0, 2, 4))
+raw = b'\x00' + bytes((r, g, b))
+def chunk(tag, data):
+    return (struct.pack('>I', len(data)) + tag + data
+            + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff))
+png = (b'\x89PNG\r\n\x1a\n'
+       + chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
+       + chunk(b'IDAT', zlib.compress(raw))
+       + chunk(b'IEND', b''))
+open(path, 'wb').write(png)
+PY
+  fi
+  mv -f "$tmp" "$wall"
+  rm -f "$STATE/background"
+fi
+
+# hyprpaper reads the file once at start-up (it does not watch it), so a new
+# picture means a new process.
+# Started through Hyprland (as exec-once does) rather than as our child, so it
+# does not die with the terminal or menu that ran this.
+if $reload && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+  pkill -x hyprpaper >/dev/null 2>&1 || true
+  hyprctl dispatch exec hyprpaper >/dev/null 2>&1 || (hyprpaper >/dev/null 2>&1 &)
+fi

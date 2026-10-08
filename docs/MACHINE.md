@@ -53,6 +53,6 @@ resolution; it now reads the largest connected mode from `/sys/class/drm/*/modes
 
 ## What is not machine-specific
 
-The 137 keybindings, the seven palettes, the waybar layout, the Omarchy menu
+The 138 keybindings, the 23 palettes, the waybar layout, the Omarchy menu
 routes, and every gotcha in [GOTCHAS.md](GOTCHAS.md) are properties of Hyprland
 0.56 / Ubuntu 24.04, not of this hardware.

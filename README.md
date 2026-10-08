@@ -29,9 +29,9 @@ it is building GCC 16, which Hyprland 0.56 requires and noble does not have.
 | Launcher | wofi `drun` |
 | Notifications | mako, with a do-not-disturb mode |
 | Lock / idle | hyprlock + hypridle |
-| Wallpaper | hyprpaper, generated per theme at your screen's resolution |
-| Themes | 7 palettes, switched live across every component |
-| Keymap | 137 binds ported 1:1 from the Omarchy manual |
+| Wallpaper | hyprpaper; each theme's Omarchy wallpapers, cycled with a picker |
+| Themes | all 22 Omarchy themes (+ `anduril`), switched live across every component, Ghostty included |
+| Keymap | 138 binds ported 1:1 from the Omarchy manual |
 | Screen share | works in Chrome/Zoom/Meet via `xdg-desktop-portal-wlr` |
 | Rollback | `scripts/99-uninstall.sh` |
 
@@ -47,7 +47,8 @@ The bindings you will use first:
 | `Super`+`F` | fullscreen |
 | `Super`+`1..5` | workspaces |
 | `Super`+`C` / `X` / `V` | copy / cut / paste — *including in terminals* |
-| `Super`+`Ctrl`+`Shift`+`Space` | theme picker |
+| `Super`+`Ctrl`+`Shift`+`Space` | theme picker (with Omarchy's previews) |
+| `Super`+`Ctrl`+`Space` | background picker for the current theme |
 | `Super`+`Escape` | session / power menu |
 | `Print` | region screenshot |
 
@@ -68,7 +69,7 @@ So this **reproduces the Omarchy experience** with native, portable pieces:
 | `omarchy-shell` bar (Quickshell) | Waybar 0.15.0, same three-section layout |
 | Omarchy menu (Quickshell) | `omarchy-menu` (wofi), same routes |
 | Omarchy Lua config | native `hyprland.conf` split into topic files |
-| Omarchy theme system | `omarchy-theme-set` + 7 palettes |
+| Omarchy theme system | `omarchy-theme-set` + 23 palettes + Omarchy's wallpapers |
 | Omarchy hotkeys | ported 1:1 from the Omarchy manual |
 
 Deliberately out of scope (this was built as "core desktop"): the Omarchy app
@@ -136,11 +137,12 @@ config/
   hypr/                 hyprland.conf split into topic files
   session/              the wayland-session launcher (GPU selection lives here)
   waybar/ wofi/ mako/   bar, launcher and notification styling
-  themes/               7 palettes (tokyo-night default)
+  themes/               23 palettes (tokyo-night default), Omarchy colors.toml copies, omarchy.ref pin
   bin/                  the omarchy-* commands
 docs/                   architecture, gotchas, customizing, troubleshooting
 skills/                 an agent skill that drives the install for you
-tools/verify.sh         repo self-check (106 offline / 136 with --network)
+tools/verify.sh         repo self-check (155 offline / 189 with --network)
+tools/import-omarchy-colors.sh   re-copy Omarchy's colors.toml files at the pin
 ```
 
 ## Customizing

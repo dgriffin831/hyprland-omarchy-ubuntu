@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# omarchy-theme-bg-next - switch to the current theme's next background,
+# wrapping at the end. The order is omarchy-theme-bg-list's.
+set -euo pipefail
+
+BIN="$(dirname "$(readlink -f "$0")")"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
+
+mapfile -t list < <("$BIN/omarchy-theme-bg-list")
+if ((${#list[@]} == 0)); then
+  msg="No backgrounds for $(cat "$STATE/theme" 2>/dev/null || echo 'this theme'); run omarchy-theme-bg-fetch"
+  notify-send -u low "Background" "$msg" 2>/dev/null || true
+  echo "omarchy-theme-bg-next: $msg" >&2
+  exit 1
+fi
+
+now=$(readlink "$STATE/background" 2>/dev/null || true)
+next="${list[0]}"
+for i in "${!list[@]}"; do
+  if [[ "${list[$i]}" == "$now" ]]; then
+    next="${list[$(( (i + 1) % ${#list[@]} ))]}"
+    break
+  fi
+done
+exec "$BIN/omarchy-theme-bg-set" "$next"

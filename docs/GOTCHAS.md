@@ -176,12 +176,37 @@ entirely, and you get a transparent window.
 
 ---
 
-## Ghostty accepts an unknown theme name without failing
+## hyprpaper 0.8 silently ignores a pre-0.8 config
 
-Ghostty resolves themes by exact, case-sensitive name; a wrong name only warns at
-startup and keeps the default palette. `omarchy-theme-set` validates the name
-against `ghostty +list-themes` where the palette is owned, so a typo is reported
-once rather than silently ignored forever.
+hyprpaper 0.8 dropped `preload = <path>` and the one-line
+`wallpaper = <monitor>, <path>`. It does **not** report them as errors: it
+starts, parses cleanly, logs `Monitor DP-5 has no target: no wp will be created`
+(only with `--verbose`), and keeps running with nothing on screen. So
+`pgrep hyprpaper` says it is fine while the desktop shows no wallpaper. The 0.8
+form is a block, and an empty `monitor` matches every output:
+
+```ini
+wallpaper {
+    monitor =
+    path = ~/.config/omarchy-ubuntu/wallpaper.png
+    fit_mode = cover
+}
+```
+
+The real test is a layer surface: `hyprctl layers` must list `hyprpaper` at
+level 0 at the monitor's size. `tools/verify.sh` rejects the old syntax.
+
+---
+
+## Ghostty themes were named, not rendered
+
+Palettes used to carry `GHOSTTY_THEME="<built-in name>"`, the nearest of
+Ghostty's bundled themes. "Nearest" was loose: ethereal and lumon both mapped
+to Nord, and vantablack, solitude and matte-black all fell back to
+"Builtin Dark". The key is gone. `omarchy-theme-set` now renders
+`~/.config/ghostty/themes/omarchy-ubuntu` from Omarchy's own `colors.toml`, so
+nothing depends on a theme name that Ghostty may rename between releases (1.2
+did).
 
 ---
 

@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# omarchy-thumbnail <image> - print the path of a cached PNG thumbnail.
+#
+# The Theme and Background menus show images through wofi, which decodes and
+# scales each one on every open: fine for a 30 KB icon, a visible stall for 20
+# multi-megabyte wallpapers. So they get a small PNG made once, keyed on the
+# source's path, size and mtime (a replaced file gets a fresh thumbnail).
+#
+# 400 px on the long side is twice the menus' image_size=200, sharp on a 2x
+# display. Without ImageMagick the original path is printed: wofi still shows
+# it, just slower.
+set -euo pipefail
+
+SIZE=400
+img="${1:-}"
+[[ -n "$img" && -r "$img" ]] || { echo "usage: omarchy-thumbnail <image>" >&2; exit 2; }
+img=$(readlink -f "$img")
+
+if command -v magick >/dev/null 2>&1; then im=(magick)
+elif command -v convert >/dev/null 2>&1; then im=(convert)
+else printf '%s\n' "$img"; exit 0
+fi
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-ubuntu/thumbs"
+key=$(stat -c '%n %s %Y' "$img" | md5sum | cut -c1-32)
+out="$cache/$key.png"
+if [[ ! -s "$out" ]]; then
+  mkdir -p "$cache"
+  tmp="$out.$$.tmp"
+  # [0]: the first frame only, for animated formats. -thumbnail also strips
+  # metadata, so the PNG stays small.
+  if ! "${im[@]}" "${img}[0]" -auto-orient -thumbnail "${SIZE}x${SIZE}>" "png:$tmp" 2>/dev/null; then
+    rm -f "$tmp"
+    printf '%s\n' "$img"
+    exit 0
+  fi
+  mv -f "$tmp" "$out"
+fi
+printf '%s\n' "$out"

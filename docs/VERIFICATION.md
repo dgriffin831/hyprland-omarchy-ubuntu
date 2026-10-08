@@ -7,25 +7,29 @@ Honest accounting of what is proven, what is not, and how to check.
 ```console
 $ tools/verify.sh
 ...
-106 passed, 0 failed, 1 skipped
+155 passed, 0 failed, 1 skipped
 
 $ tools/verify.sh --network
 ...
-136 passed, 0 failed, 0 skipped
+189 passed, 0 failed, 0 skipped
 ```
 
 What it actually proves:
 
 | Check | Why it matters |
 | --- | --- |
-| `bash -n` on all 35 shell files | no syntax error ships |
+| `bash -n` on all 42 shell files | no syntax error ships |
 | `shellcheck -S warning` clean | no unquoted-expansion or `A && B \|\| C` class bug |
 | executable bits set | a non-`+x` stage script is a mid-install failure |
 | `config.jsonc` parses as JSON — **twice** | once as shipped, once with the battery module enabled, so the laptop `sed` target is proven to still match |
 | every listed waybar module is configured | a typo'd module name is a missing bar section |
 | every waybar module has a CSS rule | an unstyled module renders wrong only on some themes |
-| all 7 palettes define all 15 keys | a missing key emits `rgb()` and hyprlang rejects the file |
+| all 23 palettes define all 14 keys | a missing key emits `rgb()` and hyprlang rejects the file |
 | every palette value is 6 bare hex digits | the same value is interpolated into `rgb(x)` *and* `#x` |
+| `omarchy.ref` pins a repo and a full commit | a short or branch ref would fetch different wallpapers over time |
+| theme + background commands on a sandboxed install | first-background pick, cover scaling, `bg-next` advance and wrap, re-apply keeps your pick, your backgrounds before Omarchy's, gradient fallback, and both wofi pickers mapping a choice back (stub wofi) |
+| every palette resolves all 16 ANSI colours + cursor/selection; `ghostty +validate-config` accepts every rendered theme (and the `theme =` line resolves) | a missing colour or bad line leaves the terminal on stale colours |
+| `hyprpaper.conf` uses the 0.8 `wallpaper { }` block | hyprpaper 0.8 ignores the old lines silently and draws nothing |
 | no duplicate `mods+key` binds | a duplicate silently shadows the earlier bind |
 | bind count > 100 | catches a truncated `bindings.conf` |
 | **`Hyprland --verify-config` on a sandboxed HOME** | the shipped configs parse under the real 0.56.2 parser, not the installed ones |
@@ -33,6 +37,8 @@ What it actually proves:
 | every referenced `omarchy-*` helper exists | a bar click or bind pointing at nothing |
 | no app names outside `apps.conf` | the exact regression that made the original configs machine-specific |
 | *(`--network`)* all 25 pinned git tags resolve | an upstream retag/delete breaks the build 40 minutes in |
+| *(`--network`)* the Omarchy wallpaper pin resolves, and every upstream theme has a palette and `backgrounds/` | a rewritten upstream history or a renamed theme would leave themes with no wallpapers |
+| *(`--network`)* the `colors.toml` copies are byte-identical to the pin, and `omarchy-theme-colors` agrees with Omarchy's own resolver on every colour of every theme | the Ghostty theme is only "Omarchy's" if both hold |
 | *(`--network`)* all 4 download URLs return 200 | GCC, Lua, CMake and the Nerd Font |
 | *(`--network`)* all 140 APT package names exist | a typo'd package name aborts stage 01 |
 
@@ -50,6 +56,19 @@ What it actually proves:
   bind with `$app` variables resolved.
 * Theme switching regenerates Hyprland + Waybar + wofi + mako + hyprlock +
   ghostty + wallpaper consistently, checked across three themes.
+* `omarchy-theme-bg-fetch` against the real pin: 92 wallpapers and 22 previews
+  (62 MB) plus 114 thumbnails in ~5 s; a second run is a no-op. On the live
+  session the `Super`+`Ctrl`+`Space` bind registers, `hyprctl configerrors` is
+  empty, and a theme switch writes its Omarchy wallpaper to `wallpaper.png` at
+  3440x1440 in ~1.3 s.
+* **hyprpaper actually draws it**, which is a separate claim and was false at
+  first: under the pre-0.8 `hyprpaper.conf` it ran with no target (see
+  GOTCHAS.md). Proven by `hyprctl layers` listing `hyprpaper` at level 0,
+  3440x1440 on DP-5, after the 0.8 config went in.
+* Ghostty: `omarchy-theme-colors` output equals Omarchy's own
+  `bin/omarchy-theme-color --all` for all 22 themes (56 keys each), and
+  `ghostty +validate-config` accepts every rendered theme.
+
 * **Detection**, run against this machine, reproduces the previously hand-written
   configuration exactly: `ghostty`, `chromium`, `nautilus --new-window`,
   `signal-desktop`, `spotify`, `1password`, `gnome-calculator`,
@@ -58,6 +77,14 @@ What it actually proves:
   previously hardcoded `pci-0000:02:00.0-card` by-path resolved to — and sets
   `GBM_BACKEND=nvidia-drm` only because the NVIDIA module is loaded.
 * `term_cmd()` output inspected for all seven supported terminals.
+
+## Verified only with a stub
+
+* The Theme and Background pickers' wofi rendering. Their input lines follow
+  wofi 1.4.1's `img:<path>:text:<label>` escape (read from its source,
+  `src/wofi.c` `parse_images`), and a stub wofi proves each choice maps back
+  to the right theme or file. How the thumbnails *look* has not been checked,
+  because `grim` hangs on screencopy in this NVIDIA session.
 
 ## NOT verified — requires an actual login
 
@@ -100,5 +127,6 @@ pkg-config --modversion libinput                      # system copy: still 1.25.
 # in-session
 hyprctl configerrors
 hyprctl version
-pgrep -a waybar hyprpaper mako hypridle
+for p in waybar hyprpaper mako hypridle; do pgrep -a "$p"; done
+hyprctl layers                 # hyprpaper must own a level-0 surface per monitor
 ```

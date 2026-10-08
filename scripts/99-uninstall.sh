@@ -65,7 +65,15 @@ log "removing installed configuration"
 for d in hypr waybar wofi mako; do
   rm -rf "${CONF:?}/$d"
 done
-rm -rf "$SHARE" "$CONF/omarchy-ubuntu"
+# $SHARE includes the fetched Omarchy wallpapers; the cache holds menu thumbnails.
+rm -rf "$SHARE" "${XDG_CACHE_HOME:-$HOME/.cache}/omarchy-ubuntu"
+# ~/.config/omarchy-ubuntu/backgrounds/ holds YOUR images: keep it, remove only
+# the generated wallpaper (and the directory once nothing else is left).
+rm -f "$CONF/omarchy-ubuntu/wallpaper.png"
+rmdir "$CONF/omarchy-ubuntu" 2>/dev/null || true
+if [[ -d "$CONF/omarchy-ubuntu/backgrounds" ]]; then
+  echo "  kept your backgrounds in $CONF/omarchy-ubuntu/backgrounds"
+fi
 rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
 rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/hyprland"
 

@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# omarchy-theme-bg-fetch [--force] - download every theme's wallpapers and
+# preview image from upstream Omarchy, at the commit pinned in
+# ../themes/omarchy.ref.
+#
+# They land in ../omarchy/<theme>/{backgrounds/,preview.png}, outside the bin/
+# and themes/ dirs the installer replaces, so a re-install keeps them; nothing
+# is downloaded when the pinned commit is already there. Themes Omarchy does
+# not have (anduril) are skipped: they use WALLPAPER= or the generated gradient.
+set -euo pipefail
+
+SHARE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+THEMES="$SHARE/themes"
+DEST="$SHARE/omarchy"
+
+force=false
+case "${1:-}" in
+  --force) force=true ;;
+  '') ;;
+  *) echo "usage: omarchy-theme-bg-fetch [--force]" >&2; exit 2 ;;
+esac
+
+# shellcheck source=/dev/null
+source "$THEMES/omarchy.ref"
+[[ "${OMARCHY_REF:-}" =~ ^[0-9a-f]{40}$ && -n "${OMARCHY_REPO:-}" ]] ||
+  { echo "omarchy-theme-bg-fetch: $THEMES/omarchy.ref needs OMARCHY_REPO and a 40-hex OMARCHY_REF" >&2; exit 1; }
+
+if ! $force && [[ "$(cat "$DEST/.ref" 2>/dev/null)" == "$OMARCHY_REF" ]]; then
+  echo "omarchy-theme-bg-fetch: wallpapers already at ${OMARCHY_REF:0:7}"
+  exit 0
+fi
+
+tmp=$(mktemp -d)
+staging="$DEST.new.$$"
+trap 'rm -rf "$tmp" "$staging"' EXIT
+
+# One commit, no history, and only the blobs the sparse checkout asks for.
+repo="$tmp/omarchy"
+git init -q "$repo"
+git -C "$repo" remote add origin "$OMARCHY_REPO"
+git -C "$repo" sparse-checkout set --no-cone \
+  '/themes/*/backgrounds/*' '/themes/*/preview.png' '/LICENSE'
+git -C "$repo" fetch -q --depth 1 --filter=blob:none origin "$OMARCHY_REF"
+git -C "$repo" checkout -q FETCH_HEAD
+
+mkdir -p "$staging"
+n=0
+for env in "$THEMES"/*.env; do
+  name=$(basename "$env" .env)
+  src="$repo/themes/$name"
+  [[ -d "$src" ]] || continue
+  mkdir -p "$staging/$name"
+  if [[ -d "$src/backgrounds" ]]; then cp -r "$src/backgrounds" "$staging/$name/"; fi
+  if [[ -f "$src/preview.png" ]]; then cp "$src/preview.png" "$staging/$name/"; fi
+  n=$((n + 1))
+done
+(( n > 0 )) || { echo "omarchy-theme-bg-fetch: no matching themes at ${OMARCHY_REF:0:7}" >&2; exit 1; }
+cp "$repo/LICENSE" "$staging/LICENSE"
+echo "$OMARCHY_REF" > "$staging/.ref"
+
+# Swap in whole, so a failed or interrupted fetch never leaves a partial set.
+rm -rf "$DEST"
+mv "$staging" "$DEST"
+
+walls=$(find "$DEST" -path '*/backgrounds/*' -type f | wc -l)
+echo "omarchy-theme-bg-fetch: $walls wallpapers for $n themes from Omarchy ${OMARCHY_REF:0:7}"
+
+# Warm the menu thumbnails now, so the first Theme or Background menu opens at
+# once instead of resizing ~140 images first. Best effort.
+find "$DEST" -type f \( -name 'preview.png' -o -path '*/backgrounds/*' \) -print0 |
+  xargs -0 -r -n 1 -P "$(nproc)" "$SHARE/bin/omarchy-thumbnail" >/dev/null 2>&1 || true

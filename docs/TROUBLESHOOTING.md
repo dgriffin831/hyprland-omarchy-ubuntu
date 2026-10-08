@@ -62,9 +62,19 @@ These are `exec-once` entries in `autostart.conf`, so check them individually
 inside the session:
 
 ```bash
-pgrep -a waybar hyprpaper mako hypridle
+pgrep -a waybar; pgrep -a hyprpaper; pgrep -a mako; pgrep -a hypridle   # one pattern each
 waybar                       # run in the foreground to see why it exits
 hyprctl reload
+```
+
+A plain gradient instead of a picture means the theme has no images: the
+Omarchy wallpapers were never fetched (the install was offline, say), or the
+theme is local-only like `anduril` and its `WALLPAPER=` file is missing.
+
+```bash
+ls ~/.local/share/omarchy-ubuntu/omarchy/              # one dir per Omarchy theme
+~/.local/share/omarchy-ubuntu/bin/omarchy-theme-bg-fetch   # ~60 MB, once
+~/.local/share/omarchy-ubuntu/bin/omarchy-theme-bg-list    # what the current theme can show
 ```
 
 Boxes instead of icons in the bar means the Nerd Font is missing:

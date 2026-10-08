@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# omarchy-theme-bg-list [theme] - the backgrounds a theme can show, one
+# absolute path per line, in the order omarchy-theme-set and
+# omarchy-theme-bg-next walk them:
+#
+#   1. the palette's WALLPAPER=, its declared default
+#   2. your own: ~/.config/omarchy-ubuntu/backgrounds/<theme>/
+#   3. Omarchy's, from omarchy-theme-bg-fetch
+#
+# Each directory is sorted by name, so Omarchy's numbered files keep their
+# order. Defaults to the current theme. Prints nothing when the theme has no
+# images; omarchy-theme-set then generates a gradient instead.
+set -euo pipefail
+
+SHARE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy-ubuntu"
+
+theme="${1:-$(cat "$STATE/theme" 2>/dev/null || true)}"
+[[ -n "$theme" ]] || { echo "omarchy-theme-bg-list: no theme given and none applied yet" >&2; exit 1; }
+palette="$SHARE/themes/$theme.env"
+[[ -r "$palette" ]] || { echo "omarchy-theme-bg-list: no such theme '$theme'" >&2; exit 1; }
+
+# The palette is data: read WALLPAPER without sourcing it into this shell.
+wp=$(sed -n 's/^WALLPAPER=//p' "$palette" | tail -1)
+wp="${wp%\"}"; wp="${wp#\"}"
+wp="${wp/#\~/$HOME}"
+
+{
+  if [[ -n "$wp" ]]; then
+    if [[ -r "$wp" ]]; then readlink -f "$wp"
+    else echo "omarchy-theme-bg-list: $theme: WALLPAPER '$wp' is not readable; skipping it" >&2
+    fi
+  fi
+  for dir in "$CONF/omarchy-ubuntu/backgrounds/$theme" "$SHARE/omarchy/$theme/backgrounds"; do
+    [[ -d "$dir" ]] || continue
+    find -L "$dir" -maxdepth 1 -type f \
+      \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -print0 |
+      sort -z | xargs -0 -r readlink -f
+  done
+} | awk '!seen[$0]++'   # WALLPAPER may also sit in your backgrounds dir

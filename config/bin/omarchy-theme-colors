@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# omarchy-theme-colors <theme> - print a theme's full resolved colour set, one
+# "key #rrggbb" line per colour (plus "mode dark|light"), sorted by key.
+#
+# The source is ../themes/colors/<theme>.toml, Omarchy's own colors.toml, when
+# the theme has one. A local theme with only a .env palette (anduril, or one
+# you add) is mapped onto the same names instead: BG -> background, FG ->
+# foreground, ERR/OK/WARN/ACCENT/ACCENT2/INFO -> red/green/yellow/blue/magenta/
+# cyan, and so on.
+#
+# Either way the alias/fallback cascade is Omarchy's (bin/omarchy-theme-color
+# at the pinned commit), so a terminal theme rendered from this matches what
+# Omarchy renders. tools/verify.sh --network diffs the two for every theme.
+set -euo pipefail
+
+SHARE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+theme="${1:-}"
+[[ -n "$theme" ]] || { echo "usage: omarchy-theme-colors <theme>" >&2; exit 2; }
+palette="$SHARE/themes/$theme.env"
+toml="$SHARE/themes/colors/$theme.toml"
+[[ -r "$palette" || -r "$toml" ]] || { echo "omarchy-theme-colors: no such theme '$theme'" >&2; exit 1; }
+
+# Raw "key value" pairs, before resolution.
+raw() {
+  if [[ -r "$toml" ]]; then
+    # key = "value" lines; values that are not #rrggbb (Omarchy also has
+    # rgb()/gradient specs for Hyprland borders) are not colours we render.
+    awk '
+      /^[[:space:]]*#/ { next }
+      match($0, /^[[:space:]]*[A-Za-z0-9_]+[[:space:]]*=/) {
+        key = substr($0, RSTART, RLENGTH); gsub(/[[:space:]=]/, "", key)
+        val = substr($0, RLENGTH + 1)
+        if (match(val, /["\047][^"\047]*["\047]/)) val = substr(val, RSTART + 1, RLENGTH - 2)
+        else { sub(/^[[:space:]]+/, "", val); sub(/[[:space:]]+$/, "", val) }
+        # Spelled out, not {6}: mawk, the default awk here, has no intervals.
+        if (val ~ /^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/) print key, tolower(val)
+        else if (key == "mode" || key == "theme_type") print key, val
+      }' "$toml"
+  else
+    # shellcheck source=/dev/null
+    source "$palette"
+    printf '%s #%s\n' \
+      background "$BG" dark_background "$BG_ALT" lighter_background "$SURFACE" \
+      selection "$SURFACE" foreground "$FG" light_foreground "$FG_DIM" \
+      bright_foreground "$FG" dark_foreground "$DIM" muted "$DIM" \
+      red "$ERR" green "$OK" yellow "$WARN" blue "$ACCENT" magenta "$ACCENT2" \
+      cyan "$INFO" accent "$ACCENT" | tr 'A-F' 'a-f'
+  fi
+}
+
+# Omarchy's resolve_theme_colors, step for step. dflt() only fills an empty key,
+# like its `[[ ${X} ]] || X=...`.
+raw | awk '
+  function hexval(c) { return index("0123456789abcdef", tolower(c)) - 1 }
+  function h2i(h, i) { return hexval(substr(h, i, 1)) * 16 + hexval(substr(h, i + 1, 1)) }
+  function mix(a, b, amt,   x, y) {
+    x = substr(a, 2); y = substr(b, 2)
+    return sprintf("#%02x%02x%02x",
+      int(h2i(x, 1) * (1 - amt) + h2i(y, 1) * amt + 0.5),
+      int(h2i(x, 3) * (1 - amt) + h2i(y, 3) * amt + 0.5),
+      int(h2i(x, 5) * (1 - amt) + h2i(y, 5) * amt + 0.5))
+  }
+  function dflt(k, v) { if (C[k] == "") C[k] = v }
+  function alias(k, from) { dflt(k, C[from]) }
+  { C[$1] = $2 }
+  END {
+    n = split("background:bg dark_background:dark_bg darker_background:darker_bg lighter_background:lighter_bg foreground:fg dark_foreground:dark_fg light_foreground:light_fg bright_foreground:bright_fg", short, " ")
+    for (i = 1; i <= n; i++) { split(short[i], p, ":"); alias(p[1], p[2]) }
+
+    dflt("background", C["color0"]); dflt("foreground", C["color7"])
+    if (C["background"] != "") C["color0"] = C["background"]
+    if (C["foreground"] != "") C["color7"] = C["foreground"]
+
+    m = split("red:color1 green:color2 yellow:color3 blue:color4 magenta:color5 cyan:color6 bright_red:color9 bright_green:color10 bright_yellow:color11 bright_blue:color12 bright_magenta:color13 bright_cyan:color14", legacy, " ")
+    for (i = 1; i <= m; i++) { split(legacy[i], p, ":"); alias(p[1], p[2]) }
+    alias("magenta", "purple"); alias("bright_magenta", "bright_purple")
+
+    dflt("light_foreground", C["color7"] != "" ? C["color7"] : C["foreground"])
+    dflt("bright_foreground", C["color15"] != "" ? C["color15"] : C["foreground"])
+    C["cursor"] = C["bright_foreground"]
+    dflt("lighter_background", C["color0"] != "" ? C["color0"] : C["background"])
+    dflt("dark_foreground", C["color8"] != "" ? C["color8"] : C["foreground"])
+    dflt("muted", C["color8"] != "" ? C["color8"] : C["dark_foreground"])
+    dflt("selection", C["selection_background"] != "" ? C["selection_background"] : \
+                      (C["color8"] != "" ? C["color8"] : (C["color0"] != "" ? C["color0"] : C["background"])))
+    dflt("selection_background", C["selection"])
+    dflt("selection_foreground", C["bright_foreground"])
+    dflt("orange", C["yellow"])
+    if (C["brown"] == "" && C["orange"] != "") C["brown"] = mix(C["orange"], "#000000", 0.5)
+
+    if (C["dark_background"] == "" && C["background"] != "") C["dark_background"] = mix(C["background"], "#000000", 0.25)
+    if (C["darker_background"] == "" && C["background"] != "") C["darker_background"] = mix(C["background"], "#000000", 0.5)
+    k = split("red yellow green cyan blue magenta", base, " ")
+    for (i = 1; i <= k; i++) {
+      b = base[i]
+      if (C["bright_" b] == "" && C[b] != "") C["bright_" b] = mix(C[b], "#ffffff", 0.2)
+    }
+    alias("purple", "magenta"); alias("bright_purple", "bright_magenta")
+
+    a = split("color0:background color1:red color2:green color3:yellow color4:blue color5:magenta color6:cyan color7:foreground color8:muted color9:bright_red color10:bright_green color11:bright_yellow color12:bright_blue color13:bright_magenta color14:bright_cyan color15:bright_foreground", ansi, " ")
+    for (i = 1; i <= a; i++) { split(ansi[i], p, ":"); alias(p[1], p[2]) }
+    for (i = 1; i <= n; i++) { split(short[i], p, ":"); if (C[p[1]] != "") C[p[2]] = C[p[1]] }
+
+    dflt("mode", C["theme_type"])
+    # Omarchy also honours a light.mode file; every colors.toml here sets mode.
+    if (C["mode"] == "") {
+      if (C["background"] ~ /^#/) {
+        bg = substr(C["background"], 2)
+        C["mode"] = (h2i(bg, 1) + h2i(bg, 3) + h2i(bg, 5) > 382) ? "light" : "dark"
+      } else C["mode"] = "dark"
+    }
+    C["theme_type"] = C["mode"]
+
+    for (key in C) if (C[key] != "") print key, C[key]
+  }' | LC_ALL=C sort
